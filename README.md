@@ -32,11 +32,6 @@ manual and inserting a disc or cartridge into a console.
 Every game is part of a collection.
 Every collection tells a story.
 
-Tome is an independent derivative of
-[Boxshelf](https://github.com/sassiestrhihno/boxshelf-source),
-extending its existing foundation with new features,
-improved usability and a distinct visual identity.
-
 ## Our Vision
 
 Tome aims to provide a complete, console-like gaming
@@ -86,8 +81,7 @@ collectible game cases.
 
 ### Existing Features
 
-The following functionality is inherited from Boxshelf.
-Independent Tome compatibility testing is ongoing.
+These features are present in the current source. Compatibility testing is ongoing.
 
 - Interactive 3D game shelves.
 - Physical game cases, discs and cartridges.
@@ -134,8 +128,7 @@ available in the current source.
 
 ## Console Support
 
-Tome's initial console targets are based on the
-existing Boxshelf emulator integrations.
+Tome supports the following emulator integrations.
 
 | Family | Console | Emulator |
 |---|---|---|
@@ -178,38 +171,6 @@ An example collection:
 Users can select their existing folders without being
 required to move their games into this structure.
 
-## Development Status
-
-Tome is currently targeting its first development
-release, version **0.1.0**.
-
-The initial source is based on Boxshelf
-1.82.0-beta.14.
-
-During the transition, development builds may still
-display Boxshelf branding, filenames and version numbers.
-
-The first Tome release will focus on establishing
-a reliable foundation and original project identity.
-
-## Development Roadmap
-
-| Version | Development Focus |
-|---|---|
-| 0.1.0 | Project foundation, branding and build validation |
-| 0.2.0 | Emulator installation and management |
-| 0.3.0 | Controller navigation and gameplay experience |
-| 0.4.0 | Artwork and metadata improvements |
-| 0.5.0 | Themes, animation and ambient audio |
-| 0.6.0 | Mod Hub |
-| 0.7.0 | Save management and backups |
-| 0.8.0 | Secure application updates |
-| 0.9.0 | Stability, compatibility and optimisation |
-| 1.0.0 | First stable public release |
-
-This roadmap is provisional and may change as
-development progresses.
-
 ## Getting Started
 
 ### Requirements
@@ -240,8 +201,7 @@ To build a portable Windows executable:
 
 Build output is located in the `dist` directory.
 
-Until the branding migration is complete, the executable
-may retain its original Boxshelf name.
+Development builds may retain legacy filenames until branding is complete.
 
 For detailed configuration, controls, privacy information
 and inherited functionality, see the
@@ -276,28 +236,7 @@ clear pull request descriptions and appropriate testing.
 
 ## Credits and Acknowledgements
 
-### Boxshelf
-
-Tome is based on the original work of the
-[Boxshelf project](https://github.com/sassiestrhihno/boxshelf-source)
-by [@sassiestrhihno](https://github.com/sassiestrhihno)
-and its contributors.
-
-The original project provides the foundation for
-Tome's interactive 3D shelves, physical game cases,
-emulator integrations, inspection experience,
-museum and many other existing features.
-
-Full credit for the original implementation belongs
-to the respective Boxshelf authors and contributors.
-
-- [Original Boxshelf source](https://github.com/sassiestrhihno/boxshelf-source)
-- [Official Boxshelf releases](https://github.com/sassiestrhihno/boxshelf-beta/releases)
-- [Original upstream documentation](README.upstream.md)
-
-Tome is independently developed and maintained.
-It is not an official Boxshelf release and does not
-imply endorsement by the original developers.
+Tome is an independent derivative of [Boxshelf](https://github.com/sassiestrhihno/boxshelf-source) by Rhihno and contributors. Based on upstream revision `8c6b0ab`. [Original documentation](README.upstream.md).
 
 ### Open-Source Technologies
 
@@ -356,13 +295,6 @@ Tome is free and open-source software distributed
 under the **GNU General Public License, version 3
 (GPL-3.0-only)**.
 
-The original Boxshelf copyright and license notices
-are retained. Tome modifications to the GPL-covered
-code are distributed under the same license.
-
-The original Boxshelf source history is preserved
-in this repository.
-
 Third-party components retain their respective licenses.
 
 Distributions of GPL-covered binaries must comply
@@ -375,10 +307,6 @@ extent permitted by applicable law.
 - [GNU General Public License v3.0](LICENSE)
 - [Third-Party Notices](THIRD-PARTY-NOTICES.md)
 
-The Boxshelf name and logo belong to their respective
-rights holders. Tome will use its own name and original
-branding for public releases.
-
 ---
 
 <div align="center">
@@ -390,7 +318,5 @@ branding for public releases.
 Developed by [@ahmedagain](https://github.com/ahmedagain)
 
 Maintained with [@blackrukh](https://github.com/blackrukh)
-
-Built upon the work of the Boxshelf project.
 
 </div>
