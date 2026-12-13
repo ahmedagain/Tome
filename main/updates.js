@@ -16,8 +16,9 @@ function init(logger) { if (logger) log = logger; }
 
 // "1.82.0-beta.1" → { nums: [1, 82, 0], pre: ['beta', 1] }; a release without a pre part is newer than its betas
 function parse(v) {
-  const m = /^v?(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:-([0-9A-Za-z.-]+))?/.exec(String(v || '').trim());
-  if (!m) return null;
+  const m = /^v?(0|[1-9]\d*)(?:\.(0|[1-9]\d*))?(?:\.(0|[1-9]\d*))?(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/.exec(String(v || '').trim());
+  if (!m || [m[1], m[2], m[3]].some(n => n !== undefined && !Number.isSafeInteger(Number(n)))) return null;
+  if (m[4] && m[4].split('.').some(p => /^\d+$/.test(p) && ((p.length > 1 && p.startsWith('0')) || !Number.isSafeInteger(Number(p))))) return null;
   return { nums: [+m[1], +(m[2] || 0), +(m[3] || 0)], pre: m[4] ? m[4].split('.').map(x => (/^\d+$/.test(x) ? +x : x)) : [] };
 }
 // < 0: a is older; 0: the same; > 0: a is newer
@@ -37,6 +38,19 @@ function compare(a, b) {
     return p < q ? -1 : 1;
   }
   return 0;
+}
+
+// Preview builds keep their existing release channel. Stable 1.x+ builds never
+// offer prereleases, even when a higher prerelease tag is published.
+function eligibleReleases(list, current) {
+  const installed = parse(current);
+  if (!installed) return [];
+  const stableOnly = installed.nums[0] >= 1 && installed.pre.length === 0;
+  return list.filter(r => {
+    if (!r || r.draft) return false;
+    const v = parse(r.tag_name);
+    return !!v && (!stableOnly || (!r.prerelease && v.pre.length === 0));
+  });
 }
 
 function getJson(url, version) {
@@ -63,10 +77,11 @@ async function check(current, force = false) {
       if (!got.some(g => g.status === 'fulfilled')) throw got[0].reason;
       // stable sort: on equal versions the earlier repo's release (the beta page) stays first
       const list = got.flatMap(g => g.status === 'fulfilled' && Array.isArray(g.value) ? g.value : []);
-      const best = list.filter(r => r && !r.draft && parse(r.tag_name)).sort((p, q) => compare(q.tag_name, p.tag_name))[0];
+      const eligible = eligibleReleases(list, current);
+      const best = eligible.sort((p, q) => compare(q.tag_name, p.tag_name))[0];
       const latest = best ? String(best.tag_name).replace(/^v/, '') : null;
       // (beta.14) every release of that version (the beta page's first): Update now takes its file from the first that has one
-      rels = latest ? list.filter(r => r && !r.draft && parse(r.tag_name) && compare(r.tag_name, latest) === 0) : [];
+      rels = latest ? eligible.filter(r => compare(r.tag_name, latest) === 0) : [];
       last = { current, latest, newer: !!latest && compare(latest, current) > 0, url: best ? best.html_url : LINKS.releases,
         notes: best && typeof best.body === 'string' ? best.body.slice(0, 2000) : '', checkedAt: Date.now() };
       log('Update check:', latest ? `newest ${latest}${last.newer ? ' (newer)' : ''}` : 'no releases yet');
@@ -81,4 +96,4 @@ async function check(current, force = false) {
 
 // (beta.14) the newest check's releases of one version (main/updateflow.js picks this platform's file from them)
 const releases = v => (v ? rels.filter(r => compare(r.tag_name, v) === 0) : []);
-module.exports = { init, check, compare, releases, LINKS, REPOS };
+module.exports = { init, check, compare, eligibleReleases, releases, LINKS, REPOS };
