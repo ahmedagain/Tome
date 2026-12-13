@@ -120,4 +120,5 @@ jobs:
           fi
           node scripts/release-notes.js "$version" > notes.md
           printf '\nWindows preview; automated setup, reinstall-preservation and installed fresh-start smoke tests passed. Real controller, emulator and hardware coverage is not yet complete. The setup and application are unsigned. Choose a writable dedicated Tome folder.\n\nGPL-3.0-only source is available in the source archive attached to this release. See LICENSE and THIRD-PARTY-NOTICES.md.\n' >> notes.md
-          gh release create "v$version" release/Tome.exe release/SHA256SUMS.txt release/LICENSE release/THIRD-PARTY-NOTICES.md --target "$GITHUB_SHA" --title "Tome v$version" --notes-file notes.md --prerelease
+          (cd release && sha256sum --check SHA256SUMS.txt)
+          gh release create "v$version" release/Tome-Setup.exe --target "$GITHUB_SHA" --title "Tome v$version" --notes-file notes.md --prerelease
