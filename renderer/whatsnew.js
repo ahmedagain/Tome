@@ -12,10 +12,10 @@ window.BS_WHATSNEW = [
     sections: [{ h: 'Emulator acquisition', items: [['Dolphin and RetroArch', 'Settings → Consoles → Emulator & advanced now offers direct official downloads, alongside manual links. Dolphin uses the official release API; RetroArch uses the pinned official 1.22.2 archive.'], ['Safe installation', 'Downloads have host and size restrictions, archive path and type validation, and a staging directory. Existing installations are not overwritten. Independent upstream archive checksums are not supplied by the selected endpoints.'], ['Known limitations', 'Other standalone emulator downloads, application self-update and remaining roadmap requirements are not complete.']]}]
   },
   {
-    tome: true, version: '1.0.0', title: 'Tome 1.0.0 preview',
+    tome: true, version: '1.0.0-alpha.1', title: 'Tome 1.0.0 Alpha 1',
     highlights: ['Aligned application and release version information', 'Improved update version validation and stable-channel filtering', 'Windows folder setup and existing library features'],
-    platforms: ['Windows preview; full controller and emulator validation is still outstanding.'],
-    sections: [{ h: 'Release readiness', items: [['Version', 'The executable and release metadata now identify this build as 1.0.0.'], ['Updates', 'Version detection rejects malformed tags and filters prereleases on stable-version builds. Automatic update installation remains disabled; use the official release page.'], ['Known limitations', 'Integrated standalone emulator acquisition and other roadmap features remain incomplete or unverified. Ryubing and physical controller and gameplay coverage still require testing.']] }]
+    platforms: ['Windows alpha; full controller and emulator validation is still outstanding.'],
+    sections: [{ h: 'Release readiness', items: [['Version', 'The executable and release metadata now identify this build as 1.0.0-alpha.1, an experimental prerelease before the final 1.0.0.'], ['Updates', 'Version detection rejects malformed tags and filters prereleases on stable-version builds and ignores ambiguous stable-looking prerelease tags on explicitly versioned alpha builds. Automatic update installation remains disabled; use the official release page.'], ['Known limitations', 'Integrated standalone emulator acquisition and other roadmap features remain incomplete or unverified. Ryubing and physical controller and gameplay coverage still require testing.']] }]
   },
   {
     tome: true, version: '0.1.2', title: 'Folder setup and launch diagnostics',

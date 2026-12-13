@@ -50,6 +50,8 @@ function eligibleReleases(list, current) {
     if (!r || r.draft) return false;
     const v = parse(r.tag_name);
     if (!v) return false;
+    // Explicit preview builds must not be diverted to an old bare 1.x tag
+    // marked as a prerelease on GitHub. A genuine stable release is eligible.
     if (installed.pre.length && v.nums[0] >= 1 && !v.pre.length && r.prerelease) return false;
     return !stableOnly || (!r.prerelease && v.pre.length === 0);
   });
