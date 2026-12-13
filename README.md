@@ -236,7 +236,7 @@ clear pull request descriptions and appropriate testing.
 
 ## Credits and Acknowledgements
 
-Tome is an independent derivative of [Boxshelf](https://github.com/sassiestrhihno/boxshelf-source) by Rhihno and contributors. Based on upstream revision `8c6b0ab`. [Original documentation](README.upstream.md).
+Tome is an independent derivative of [Boxshelf](https://github.com/sassiestrhihno/boxshelf-source) by Rhihno and contributors. Based on [upstream revision `8c6b0ab`](https://github.com/sassiestrhihno/boxshelf-source/commit/8c6b0abdda7141c5ed0501c323a90c2c1b8d8e78). [Original documentation](README.upstream.md).
 
 ### Open-Source Technologies
 
