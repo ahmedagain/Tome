@@ -32,3 +32,16 @@ test('build metadata does not affect precedence', () => {
 test('unrecognised installed version does not select an update', () => {
   assert.deepEqual(eligibleReleases(releases, 'garbage'), []);
 });
+
+test('alpha builds accept subsequent alpha/beta and genuine stable releases', () => {
+  const tags = [
+    { tag_name: 'v1.0.0', prerelease: true },
+    { tag_name: 'v1.0.0-alpha.2', prerelease: true },
+    { tag_name: 'v1.0.0-beta.1', prerelease: true },
+    { tag_name: 'v1.0.0', prerelease: false },
+  ];
+  assert.deepEqual(eligibleReleases(tags, '1.0.0-alpha.1'), tags.slice(1));
+  assert.ok(compare('1.0.0-alpha.2', '1.0.0-alpha.1') > 0);
+  assert.ok(compare('1.0.0-beta.1', '1.0.0-alpha.2') > 0);
+  assert.ok(compare('1.0.0', '1.0.0-beta.1') > 0);
+});

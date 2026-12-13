@@ -6,7 +6,7 @@
 
 Rediscover the feeling of owning a physical game collection.
 
-[![Version](https://img.shields.io/badge/Version-v1.0.0-819477?style=flat-square)](https://github.com/ahmedagain/Tome)
+[![Version](https://img.shields.io/badge/Version-v1.0.0--alpha.1-819477?style=flat-square)](https://github.com/ahmedagain/Tome)
 [![License](https://img.shields.io/badge/License-GPL--3.0--only-blue?style=flat-square)](LICENSE)
 ![Platform](https://img.shields.io/badge/Platform-Windows-0078D4?style=flat-square)
 
@@ -207,7 +207,7 @@ To build a portable Windows executable:
 
     npm run dist
 
-The Windows build produces `dist/Tome.exe`. With NSIS available on PATH, `npm run dist:setup` also builds `dist/Tome-Setup.exe`. The 1.0.0 build is an unsigned preview; test the executable before relying on it. The built-in update installer remains disabled; releases can be downloaded manually.
+The Windows build produces `dist/Tome.exe`. With NSIS available on PATH, `npm run dist:setup` also builds `dist/Tome-Setup.exe`. Tome 1.0.0 Alpha 1 is an unsigned, experimental Windows prerelease, not the final 1.0.0 release. Features and compatibility are still being developed; back up your data before upgrading. The built-in update installer remains disabled; releases can be downloaded manually.
 
 For detailed configuration, controls, privacy information
 and inherited functionality, see the
