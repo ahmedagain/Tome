@@ -6,7 +6,13 @@
 //   sections: [{ h, items: [[headline, more]] }] }; newest first.
 window.BS_WHATSNEW = [
   {
-    version: '0.1.0', title: 'Welcome to Tome',
+    tome: true, version: '0.1.1', title: 'Branding and startup refinement',
+    highlights: ['Tome theme and coordinated interface typography', 'Book-and-disc startup mark and reduced-motion support', 'Correct desktop release history and remaining branding labels'],
+    platforms: ['Windows preview; Linux and Android remain unvalidated.'],
+    sections: [{ h: 'Windows', items: [['Tome theme', 'New installations use the sage and ivory theme. Existing saved theme selections are preserved.'], ['Startup', 'The icon and tagline accompany the startup animation; reduced motion skips the logo sweep.'], ['Release information', 'Show only Tome desktop versions in patch notes and provide accurate manual update instructions.'], ['Validation', 'Expanded regression checks for theme defaults, release metadata and packaged startup.']] }]
+  },
+  {
+    tome: true, version: '0.1.0', title: 'Welcome to Tome',
     highlights: ['Original Tome identity and startup animation', 'Portable Windows executable', 'Dedicated Tome release page'],
     platforms: ['Windows is the initial release target. Linux and Android remain unvalidated.'],
     sections: [{ h: 'Foundation', items: [['Tome identity', 'An original book-and-disc icon and warm sage and ivory startup palette.'], ['Updates', 'Download new builds from the Tome release page. In-app installation is deferred.']] }]

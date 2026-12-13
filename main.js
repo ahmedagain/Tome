@@ -345,7 +345,7 @@ function createWindow() {
   win = new BrowserWindow({
     width: 1600, height: 900, ...(seamless.savedBounds() || startBounds()), // Settings → Display: opens on the TV chosen there (the main display when it isn't connected); (beta.12) in Seamless play's Window mode, where it was left
     fullscreen: !WINDOWED && seamless.startFullscreen(cfg.ui.startFullscreen), // (beta.12: Seamless play's Screen mode when it's on)
-    backgroundColor: '#07070c',
+    backgroundColor: '#101813',
     show: false, // shown once its first frame (the logo) is painted: no empty or half-drawn window while it starts
     autoHideMenuBar: true,
     title: 'Tome',
@@ -372,8 +372,8 @@ function createWindow() {
       if (checking || finished || smokeWindow.isDestroyed() || smokeWindow.webContents.isLoading()) return;
       checking = true;
       try {
-        const status = await smokeWindow.webContents.executeJavaScript("({ title: document.title, bridge: !!window.boxshelf, setup: document.getElementById('setup')?.getAttribute('aria-hidden') === 'false', shelf: !!document.getElementById('scene') })");
-        if (status.title === 'Tome' && status.bridge && status.setup && status.shelf) finishSmoke(smokeErrors.length === 0, status);
+        const status = await smokeWindow.webContents.executeJavaScript("({ title: document.title, bridge: !!window.boxshelf, setup: document.getElementById('setup')?.getAttribute('aria-hidden') === 'false', shelf: !!document.getElementById('scene'), splashGone: !document.getElementById('splash'), theme: document.body.classList.contains('theme-tome'), brand: !!document.querySelector('.su-brand')?.textContent.includes('Tome') })");
+        if (status.title === 'Tome' && status.bridge && status.setup && status.shelf && status.splashGone && status.theme && status.brand) finishSmoke(smokeErrors.length === 0, status);
       } catch (e) { finishSmoke(false, String(e.message || e)); }
       finally { checking = false; }
     }, 500);
@@ -788,7 +788,7 @@ homemenu.init({ padwatch, log, getWin: () => (alive() ? win : null), getUi: () =
   onShelf: action => {
     // power actions: hand the shelf back first, so after waking (or a cancelled shutdown) it takes input again
     if (['sleep', 'restart', 'shutdown'].includes(action)) { if (alive()) win.webContents.send('shelf:menu', { open: false, action: 'resume' }); return powerAction(action); }
-    if (action === 'quitapp') { log('Quit: Exit Boxshelf chosen in the Home menu'); return app.quit(); }
+    if (action === 'quitapp') { log('Quit: Exit Tome chosen in the Home menu'); return app.quit(); }
     // (beta.12, Seamless play) Go to desktop: Boxshelf minimised (Guide or the taskbar brings it back, see openShelfMenu)
     if (action === 'desktop') { if (alive()) win.webContents.send('shelf:menu', { open: false, action }); if (!(alive() && seamless.goToDesktop(win))) bringBack(); return; }
     if (alive()) { win.webContents.send('shelf:menu', { open: false, action }); bringBack(); }
@@ -890,7 +890,7 @@ function openShelfMenu(fromKey) {
   // Guide: ask the shelf first — it only accepts on the shelf or the details panel (not Inspect, museum, Settings, starting a game)
   if (!fromKey) { win.webContents.send('shelf:menuRequest'); return; }
   if (!padwatch.isRunning()) watchShelf(); // buttons inside the menu come from the helper
-  if (homemenu.openShelf({ ...(seamless.on() ? { actions: seamless.shelfActions() } : {}), title: 'Home', system: 'Tome', subtitle: shelfSummary, accent: '#9d8cff', glyphs: shelfGlyphs, layout: cfg.ui.homeLayout === 'center' ? 'center' : 'side', confirmButton: shelfSwap ? 'b' : 'a', audioOut: typeof cfg.ui.audioOut === 'string' ? cfg.ui.audioOut : '' }))
+  if (homemenu.openShelf({ ...(seamless.on() ? { actions: seamless.shelfActions() } : {}), title: 'Home', system: 'Tome', subtitle: shelfSummary, accent: '#a6bda4', glyphs: shelfGlyphs, layout: cfg.ui.homeLayout === 'center' ? 'center' : 'side', confirmButton: shelfSwap ? 'b' : 'a', audioOut: typeof cfg.ui.audioOut === 'string' ? cfg.ui.audioOut : '' }))
     win.webContents.send('shelf:menu', { open: true });
 }
 // ---------- the Wii remote on the shelf (Windows) ----------
@@ -1499,7 +1499,7 @@ const fsCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'b
 handle('fs:list', async ({ dir, folder, exts } = {}) => {
   if (!linux.isLinux) throw new Error('Only on Linux.');
   const d = path.resolve(String(dir || require('os').homedir())), parent = path.dirname(d) !== d ? path.dirname(d) : '';
-  let ents; try { ents = await fs.promises.readdir(d, { withFileTypes: true }); } catch (e) { return { dir: d, parent, entries: [], error: e.code === 'EACCES' ? "Boxshelf isn't allowed to look in this folder." : "Couldn't open this folder." }; }
+  let ents; try { ents = await fs.promises.readdir(d, { withFileTypes: true }); } catch (e) { return { dir: d, parent, entries: [], error: e.code === 'EACCES' ? "Tome isn't allowed to look in this folder." : "Couldn't open this folder." }; }
   const want = Array.isArray(exts) ? exts.map(x => String(x).toLowerCase()).filter(x => x && x !== 'exe') : [], keep = n => { if (folder) return false; if (!want.length) return true; const m = /\.([^.]+)$/.exec(n); return !!m && want.includes(m[1].toLowerCase()); };
   const out = [];
   for (const en of ents) { if (en.name.startsWith('.')) continue; let isDir = en.isDirectory(); if (en.isSymbolicLink()) { try { isDir = (await fs.promises.stat(path.join(d, en.name))).isDirectory(); } catch { continue; } } if (isDir || keep(en.name)) out.push({ n: en.name, d: isDir }); }
@@ -1849,7 +1849,7 @@ async function rommFetch(sysId, file) {
     await fs.promises.mkdir(dir, { recursive: true });
     const res = await romm.download(r, dir, { signal: ctl.signal, onProgress: p => { if (p && p.phase === 'download' && p.total) say(`Getting it from RomM… ${Math.floor(100 * p.received / p.total)}% of ${mb(p.total)}`); else if (p && p.phase === 'extract') say('Unpacking it…'); } });
     const f = res && (res.file || res.zip); if (!f || !paths.isFile(f)) throw new Error("RomM's download didn't give a game file.");
-    if (res.zip && res.extracted === false) throw new Error(`${r.title} came as a zip Boxshelf couldn't unpack. It's in ${dir}.`);
+    if (res.zip && res.extracted === false) throw new Error(`${r.title} came as a zip Tome couldn't unpack. It's in ${dir}.`);
     rommLocalSet(r.rommId, f); log('RomM download:', r.title, res.resumed ? '(resumed)' : '', res.verified ? '(checked)' : ''); return f;
   } catch (e) {
     const why = { aborted: 'Download stopped. Press Play again to carry on from where it was.', 'hash-mismatch': "The download didn't match RomM's copy (checked and removed). Press Play to try again.", auth: 'RomM turned Boxshelf away: pair it again in Settings → Accounts & services → RomM.', 'not-found': "RomM doesn't have that game any more.", 'no-space': 'Not enough free space for it on this drive.', offline: "RomM can't be reached right now." }[e && e.code];
@@ -2618,7 +2618,7 @@ handle('bios:open', async ({ systemId }) => {
 });
 handle('emusetup:plan', async ({ systemId }) => {
   if (!setupOn()) return { ok: false, why: 'Windows only for now', changes: [] };
-  const exe = setupExe(systemId), k = emusetup.kindOf(exe); if (!k) return { ok: false, why: 'not one Boxshelf can set up yet', changes: [] };
+  const exe = setupExe(systemId), k = emusetup.kindOf(exe); if (!k) return { ok: false, why: 'not one Tome can set up yet', changes: [] };
   const p = emusetup.plan(k, exe, await setupOpts());
   return { ...p, changes: (p.changes || []).map(c => ({ group: c.group, file: c.file, key: (c.section ? `[${c.section}] ` : '') + c.key, value: c.value })) };
 });
@@ -2956,7 +2956,7 @@ function freeName(dir, name, ext) { for (let i = 1; i < 100; i++) { const f = pa
 const BACKUP_V = 1;
 handle('settings:backup', async ({ keys } = {}) => { /* (beta.14) keys: "Include keys and passwords" ticked (they go in as plain text) */
   let dir; try { dir = app.getPath('documents'); } catch { dir = require('os').homedir(); }
-  const r = await dialog.showSaveDialog(alive() ? win : undefined, { title: 'Back up Boxshelf settings', defaultPath: freeName(dir, `Boxshelf settings ${keys ? 'with keys ' : ''}${stamp()}`, '.json'), filters: [{ name: 'Boxshelf settings', extensions: ['json'] }] });
+  const r = await dialog.showSaveDialog(alive() ? win : undefined, { title: 'Back up Tome settings', defaultPath: freeName(dir, `Tome settings ${keys ? 'with keys ' : ''}${stamp()}`, '.json'), filters: [{ name: 'Tome settings', extensions: ['json'] }] });
   if (!r || r.canceled || !r.filePath) return { ok: false, canceled: true };
   const h = loadHistory(), hist = {}; for (const [k, v] of Object.entries(h)) hist[k] = { count: v.count, ms: v.ms, last: v.last, ...(v.first ? { first: v.first } : {}), ...(v.long ? { long: v.long } : {}) };
   const data = { app: 'Boxshelf', version: app.getVersion(), backup: BACKUP_V, at: new Date().toISOString(), config: stripSecrets(cfg), history: hist, ...updateflow.backupExtra(cfg, !!keys) };
@@ -2966,8 +2966,8 @@ handle('settings:backup', async ({ keys } = {}) => { /* (beta.14) keys: "Include
 });
 // checks a parsed backup; returns the reason it can't be used, or ''
 function badBackup(b) {
-  if (!isPlain(b) || b.app !== 'Boxshelf') return 'That isn\'t a Boxshelf settings backup.';
-  if (typeof b.version !== 'string' || !/^\d+(\.\d+)*/.test(b.version)) return 'That backup has no Boxshelf version.';
+  if (!isPlain(b) || b.app !== 'Boxshelf') return 'That isn\'t a compatible Tome settings backup.';
+  if (typeof b.version !== 'string' || !/^\d+(\.\d+)*/.test(b.version)) return 'That backup has no application version.';
   if (!isPlain(b.config) || !isPlain(b.config.ui) || !isPlain(b.config.systems)) return 'That backup has no settings in it.';
   if (b.history != null && !isPlain(b.history)) return 'The play history in that backup is damaged.';
   return '';
@@ -2988,7 +2988,7 @@ function mergeHistory(h, add) {
   return n;
 }
 handle('settings:restore', async () => {
-  const r = await openDialog(alive() ? win : undefined, { title: 'Restore Boxshelf settings', properties: ['openFile'], filters: [{ name: 'Boxshelf settings', extensions: ['json'] }] });
+  const r = await openDialog(alive() ? win : undefined, { title: 'Restore Tome settings', properties: ['openFile'], filters: [{ name: 'Boxshelf settings', extensions: ['json'] }] });
   if (!r || r.canceled || !r.filePaths || !r.filePaths[0]) return { ok: false, canceled: true };
   let b; try { const st = await fs.promises.stat(r.filePaths[0]); if (st.size > 32 * 1024 * 1024) return { ok: false, error: 'That file is too big to be a settings backup.' }; b = JSON.parse(await fs.promises.readFile(r.filePaths[0], 'utf8')); }
   catch (e) { return { ok: false, error: 'That file couldn\'t be read as a settings backup.' }; }
@@ -3017,15 +3017,15 @@ function zipFolder(src, dest) {
 function execFileQ(cmd, args, opts, cb) { try { require('child_process').execFile(cmd, args, { windowsHide: true, timeout: 60000, ...opts }, err => cb(!err)); } catch { cb(false); } }
 async function reportInfo() {
   const os = require('os'), L = [];
-  L.push(`Boxshelf ${app.getVersion()}`, `Electron ${process.versions.electron}  Chrome ${process.versions.chrome}  Node ${process.versions.node}`);
+  L.push(`Tome ${app.getVersion()}`, `Electron ${process.versions.electron}  Chrome ${process.versions.chrome}  Node ${process.versions.node}`);
   L.push(`OS: ${os.type()} ${os.release()} ${os.arch()}${typeof os.version === 'function' ? ' (' + os.version() + ')' : ''}`, `CPU: ${(os.cpus()[0] || {}).model || '?'} × ${os.cpus().length}`, `Memory: ${Math.round(os.totalmem() / 1073741824)} GB (${Math.round(os.freemem() / 1073741824)} GB free)`);
   L.push(`Packaged: ${app.isPackaged ? 'yes' : 'no'}  Windowed: ${WINDOWED ? 'yes' : 'no'}  Fullscreen now: ${alive() && win.isFullScreen() ? 'yes' : 'no'}`);
   // (1.82) how much memory Boxshelf itself uses, per process (the shelf, the GPU, helpers), to tell from a report whether
   // Boxshelf is what fills a PC's RAM
-  L.push('', 'Boxshelf memory (working set):');
+  L.push('', 'Tome memory (working set):');
   try { let total = 0; for (const m of app.getAppMetrics()) { const mb = Math.round(((m.memory && m.memory.workingSetSize) || 0) / 1024); total += mb; L.push(`  ${m.type}${m.serviceName ? ' ' + m.serviceName : ''}: ${mb} MB`); }
     L.push(`  total: ${total} MB${launcher.isRunning() ? ' (a game is running)' : ''}`); } catch (e) { L.push('  ' + e.message); }
-  L.push('', 'Displays:'); try { for (const d of displaysList()) L.push(`  ${d.label}${d.current ? ' ← Boxshelf' : ''}`); } catch {}
+  L.push('', 'Displays:'); try { for (const d of displaysList()) L.push(`  ${d.label}${d.current ? ' ← Tome' : ''}`); } catch {}
   L.push('', 'Graphics:');
   try { let t; const gpu = await Promise.race([app.getGPUInfo('basic'), new Promise(r => { t = setTimeout(() => r(null), 5000); })]); clearTimeout(t);
     if (gpu) { for (const g of (gpu.gpuDevice || [])) L.push(`  ${g.active ? '* ' : '  '}vendor ${g.vendorId} device ${g.deviceId}${g.driverVersion ? ' driver ' + g.driverVersion : ''}${g.description ? ' ' + g.description : ''}`); if (gpu.auxAttributes) L.push('  ' + JSON.stringify(gpu.auxAttributes).slice(0, 2000)); } else L.push('  (no answer)'); } catch (e) { L.push('  ' + e.message); }
@@ -3036,7 +3036,7 @@ let reporting = null;
 handle('app:reportProblem', () => reporting || (reporting = makeReport().finally(() => { reporting = null; })));
 async function makeReport() {
   let desk; try { desk = app.getPath('desktop'); } catch {} if (!desk || !fs.existsSync(desk)) desk = require('os').homedir();
-  const name = `Boxshelf problem report ${stamp()}`, tmp = await fs.promises.mkdtemp(path.join(require('os').tmpdir(), 'boxshelf-report-'));
+  const name = `Tome problem report ${stamp()}`, tmp = await fs.promises.mkdtemp(path.join(require('os').tmpdir(), 'boxshelf-report-'));
   try {
     for (const [f, n] of [[LOG, 'boxshelf.log'], [LOG + '.old', 'boxshelf.log.old']]) { try { await fs.promises.writeFile(path.join(tmp, n), scrubText(await fs.promises.readFile(f, 'utf8'))); } catch {} }
     const c = stripSecrets(cfg); if (c.ra) delete c.ra.user; // the account name isn't needed to help

@@ -6,7 +6,7 @@
 
 Rediscover the feeling of owning a physical game collection.
 
-[![Version](https://img.shields.io/badge/Version-v0.1.0-819477?style=flat-square)](https://github.com/ahmedagain/Tome)
+[![Version](https://img.shields.io/badge/Version-v0.1.1-819477?style=flat-square)](https://github.com/ahmedagain/Tome)
 [![License](https://img.shields.io/badge/License-GPL--3.0--only-blue?style=flat-square)](LICENSE)
 ![Platform](https://img.shields.io/badge/Platform-Windows-0078D4?style=flat-square)
 
@@ -103,8 +103,11 @@ These features are present in the current source. Compatibility testing is ongoi
 
 ### Planned Tome Features
 
-- [ ] Original Tome branding and visual identity.
-- [ ] Automated builds and release validation.
+- [x] Original Tome logo and application icon.
+- [x] Tome branding across the primary Windows interface.
+- [x] Custom animated startup screen.
+- [x] Consistent typography, colours and default visual identity.
+- [x] Automated Windows builds and release validation.
 - [ ] Improved controller focus and navigation.
 - [ ] Integrated emulator download manager.
 - [ ] Automatic emulator installation and configuration.
