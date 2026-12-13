@@ -36,6 +36,8 @@ jobs:
           node -e "const a=require('./package.json'), b=require('./package-lock.json'); if(a.name!=='tome'||a.productName!=='Tome'||a.version!==b.version||b.packages[''].name!==a.name||b.packages[''].version!==a.version||a.license!=='GPL-3.0-only')process.exit(1)"
           if ($LASTEXITCODE -ne 0) { throw 'Package metadata mismatch' }
           if (!(Test-Path LICENSE) -or !(Test-Path THIRD-PARTY-NOTICES.md)) { throw 'Licensing files missing' }
+      - name: Branding and release regression tests
+        run: node scripts/tome-regression-test.js
       - name: Build portable Windows executable
         run: npm run dist
       - name: Smoke test packaged executable with fresh configuration

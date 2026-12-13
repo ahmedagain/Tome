@@ -22,7 +22,6 @@ onmessage = async e => {
   const d = e.data;
   if (d.play) { if (L) requestAnimationFrame(frame); else postMessage({ done: true, frames: 0 }); return; }
   cv = d.canvas; ctx = cv.getContext('2d'); W = d.w; H = d.h; fs = d.fs; dpr = d.dpr; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
-  try { const f = new FontFace('TomeLogo', 'url(fonts/lexend-latin-800-normal.woff2)', { weight: '800' }); await Promise.race([f.load().then(() => { self.fonts.add(f); }), new Promise(r => setTimeout(r, 300))]); } catch (x) {}
-  if (self.fonts.check(`800 ${fs}px TomeLogo`)) family = 'TomeLogo';
+  try { const f = new FontFace('TomeLogo', 'url(fonts/lexend-latin-800-normal.woff2)', { weight: '800' }); const loaded = await Promise.race([f.load(), new Promise(r => setTimeout(() => r(null), 300))]); if (loaded) { self.fonts.add(loaded); family = 'TomeLogo'; } } catch (x) {}
   L = layout(); draw(0); requestAnimationFrame(() => postMessage({ ready: true })); // once this is on screen the page's own copy steps aside
 };
