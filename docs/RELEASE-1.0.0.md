@@ -1,0 +1,31 @@
+# Tome 1.0.0 release gate
+
+**Status: NOT ready for publication.** Target is Windows only. The requirements source is the updated `Update_Orbit_Repository.md` development handover (14 December 2026). Do not mark a requirement complete without source and test evidence. Keep already working features and the existing Tome visual style.
+
+## Initial source audit
+- `package.json` is 0.1.2; do not bump until the release candidate is verified.
+- README lists branding, 3D shelves, controller navigation, artwork and manuals, play history, achievements, themes, audio and emulator detection as existing; these require regression verification.
+- `main/updateflow.js` disables automatic installation. Its inherited Windows flow stages ZIP assets, whereas Tome distributes an NSIS setup EXE. Implement a verified installer-compatible transaction with safe restart/recovery; do not merely enable the disabled switch.
+- `main/updates.js`: stable-channel filtering and malformed tag rejection implemented in this branch. Six pure-logic checks passed in a JS isolate; Node/Windows CI has not yet been verified. Run `node --test tests/update-channel.test.js`.
+- `main/racores.js` already contains a Windows Libretro core downloader; verify UI wiring, allowlist, download/redirect safety, extraction, interruption/retry, existing cores and real launches. Do not duplicate it.
+- `main/emusetup.js` contains existing emulator configuration functionality. Standalone acquisition including Dolphin is not yet verified.
+- `scripts/tome-setup.nsi` already builds a user-selectable, per-user installer preserving data/reports. Closed-book icon, upgrades, update recovery, executable locking, licensing and Windows test evidence remain to be checked.
+- `main.js` retains Boxshelf and PC-related references; distinguish unwanted PC functionality from required legal attribution and migration compatibility.
+
+## Active acceptance gates
+- [ ] B01–B02: original logo/icon and consistent branding.
+- [ ] C01–C06: dynamic PlayStation/Xbox prompts, selection and console memory, optional vibration, controller search/filter, visible focus.
+- [ ] L01–L10: global search, hide games/empty shelves, reorder shelves, recently added, random selection, count/size, automatic rescans, artwork matching/progress/targeted retry.
+- [ ] S01–S07: emulator detection, per-console folders, official links, missing prerequisites, test launch, settings export/import, window/display persistence.
+- [ ] V01–V10: original theme, more animated backgrounds, intensity, lighting, selection animation, sounds, music volume/custom music, reduced motion, idle dimming.
+- [ ] G01–G05: per-game launch options, resume last game, disc/launch transitions, restored controller focus, optional session summary.
+- [ ] E01–E05: in-app official standalone emulator (including Dolphin) and Libretro core acquisition; safe staged extraction, registration, clear progress/failures, usable launch and manual fallback. Preserve user-managed installations.
+- [ ] U01–U13: release check/notification/notes, verified installer download and progress, in-place installation, preservation, restart, game-running guard, recovery, manual option, release workflow integration.
+- [ ] I01–I09: NSIS Tome-Setup.exe, user directory, one manually uploaded installer, licenses, closed-book icon, colocated data, preservation, automated Windows build/release and installation/upgrade tests.
+- [ ] T01–T12: fresh installs, upgrades, renames/migration, remove unnecessary Boxshelf references, downloads/configuration/launch, Ryubing issue, failure recovery, PC feature removal, controller regression, batch fixes, automated tests before manual testing.
+- [ ] R01–R07: Windows Actions builds, portable Tome.exe, build checks, logs and folders from settings, startup/gameplay tests, release packaging.
+
+Deferred: advanced emulator version management, integrated mod hub/automatic mods, embedded gameplay, advanced saves, cloud saves and additional platform support. Basic emulator/core acquisition and secure self-updater are active.
+
+## Final release criteria
+Every active gate must have a linked commit/source and passing relevant tests; failures must be resolved, not suppressed. Run automated Windows fresh installation, upgrade with sentinel user files, packaged app startup, updater integrity/rollback, emulator/core and launch/focus regression tests; record real controller and emulator hardware limitations rather than claiming they passed. Verify Ryubing with lawful user-provided game content. Do not publish a stable release while any required feature is incomplete or any release-critical test is unverified. Only then synchronize package/lockfile/version surfaces, use the existing release workflow to publish v1.0.0 with the verified installer, and verify the public asset. Never silently overwrite an existing published tag or release.
