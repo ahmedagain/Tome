@@ -108,7 +108,7 @@ function readingRoot() { return readLib || APP_ROOT; }
 const READ_KINDS = ['Magazines', 'Guides'], READ_FILE = /\.(pdf|cbz|cbr|cb7|zip|7z|rar|jpe?g|png|webp|gif)$/i;
 function tally(dir) { const r = { files: 0, bytes: 0 }; const walk = (d, depth) => { for (const e of readDir(d)) { if (r.files >= 20000 || e.name.startsWith('.')) continue; const f = path.join(d, e.name);
   if (e.isDirectory()) { if (depth < 4) walk(f, depth + 1); } else if (e.isFile() && READ_FILE.test(e.name)) { r.files++; try { r.bytes += fs.statSync(f).size; } catch {} } } }; walk(dir, 0); return r; }
-const looksLikeBoxshelf = d => isFile(path.join(d, 'data', 'config.json')) || isFile(path.join(d, 'Start Boxshelf.bat')) || readDir(d).some(e => e.isFile() && /^boxshelf.*\.exe$/i.test(e.name));
+const looksLikeBoxshelf = d => isFile(path.join(d, 'data', 'config.json')) || isFile(path.join(d, 'Start Tome.bat')) || isFile(path.join(d, 'Start Boxshelf.bat')) || readDir(d).some(e => e.isFile() && /^(?:tome|boxshelf).*\.exe$/i.test(e.name));
 function logRoots(logFile, home) {
   const out = new Set(); let txt = '';
   try { const st = fs.statSync(logFile), fd = fs.openSync(logFile, 'r'); try { const n = Math.min(st.size, 8 << 20), b = Buffer.alloc(n); fs.readSync(fd, b, 0, n, st.size - n); txt = b.toString('utf8'); } finally { fs.closeSync(fd); } } catch { return []; }

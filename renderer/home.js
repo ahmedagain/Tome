@@ -2,7 +2,7 @@
 //  • in a game: Resume, Save/Load state, Screenshot, (beta.14) Achievements, Power, Quit to shelf (only what that
 //    emulator supports; Achievements only for a game that has some)
 //  • on the shelf: Home shelf, Museum, Settings, (beta.12, Seamless play) Go to desktop, Power
-// Power opens a sub-list in place (Sleep, Restart, Shut down, Quit Boxshelf). The main process opens the menu,
+// Power opens a sub-list in place (Sleep, Restart, Shut down, Quit Tome). The main process opens the menu,
 // forwards controller buttons (from the XInput helper) and carries out whatever is chosen here.
 (() => {
   // fonts are bundled (fonts/fonts.css, linked from home.html): no font CDN request
@@ -29,7 +29,7 @@
   };
   const LABEL = { resume: 'Resume', save: 'Save state', load: 'Load state', shot: 'Screenshot', quit: 'Quit to shelf', power: 'Power', ach: 'Achievements',
     shelfhome: 'Home shelf', museum: 'Museum', settings: 'Settings', desktop: 'Go to desktop',
-    sleep: 'Sleep', restart: 'Restart', shutdown: 'Shut down', quitapp: 'Quit Boxshelf', back: 'Back' };
+    sleep: 'Sleep', restart: 'Restart', shutdown: 'Shut down', quitapp: 'Quit Tome', back: 'Back' };
   const HOLD = new Set(['quit', 'restart', 'shutdown', 'quitapp']); // these need A held, so a stray press never does them
   const SEP_BEFORE = new Set(['power', 'quit']);
   let main = [], power = [], items = [], inPower = false, sel = 0, mainSel = 0, open = false, info = null, holdT = 0, holdStart = 0, toastT = 0, clockT = 0;
@@ -245,7 +245,7 @@
     document.documentElement.style.setProperty('--accent', info.accent || '#9d8cff');
     document.body.classList.toggle('layout-center', info.layout === 'center'); document.body.classList.toggle('layout-side', info.layout !== 'center');
     document.body.classList.toggle('is-paused', !!info.paused); document.body.classList.toggle('shelf', !info.inGame);
-    { let rm = false; try { rm = info.reduceMotion === true || (info.reduceMotion === 'system' && matchMedia('(prefers-reduced-motion: reduce)').matches); } catch {} document.body.classList.toggle('reduce-motion', rm); } // (beta.12) Boxshelf's own Reduce motion
+    { let rm = false; try { rm = info.reduceMotion === true || (info.reduceMotion === 'system' && matchMedia('(prefers-reduced-motion: reduce)').matches); } catch {} document.body.classList.toggle('reduce-motion', rm); } // (beta.12) Tome's own Reduce motion
     $('cover').src = info.cover || ''; $('cover').parentNode.style.display = info.cover ? '' : 'none';
     $('sys').textContent = info.system || ''; $('title').textContent = info.title || (info.inGame ? 'Now playing' : 'Home'); $('time').textContent = info.subtitle || '';
     render(); tick(); clearInterval(clockT); clockT = setInterval(tick, 15000);

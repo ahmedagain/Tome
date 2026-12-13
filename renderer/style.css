@@ -674,12 +674,12 @@ body.theme-aurora .theme-fx{display:none}
 
 /* ---- start-up: the Boxshelf logo while the shelf loads, then the shelf ripples in (Settings → Display → Startup) ---- */
 #splash{position:fixed;inset:0;z-index:200;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;pointer-events:none;
-  background:radial-gradient(ellipse at 50% 46%,#151829 0%,#07070c 72%);transition:opacity .6s ease,transform .8s cubic-bezier(.2,.8,.2,1)}
+  background:radial-gradient(ellipse at 50% 46%,#263b32 0%,#101813 72%);transition:opacity .6s ease,transform .8s cubic-bezier(.2,.8,.2,1)}
 html.no-splash #splash{display:none}
 #splash.out{opacity:0;transform:scale(1.035)}
-.sp-word{position:relative;font-family:'Mona Sans',var(--ui),sans-serif;font-weight:800;letter-spacing:.34em;padding-left:.34em;font-size:clamp(34px,4.2vw,70px);color:rgba(214,220,255,.82);}
+.sp-word{position:relative;font-family:'Mona Sans',var(--ui),sans-serif;font-weight:800;letter-spacing:.34em;padding-left:.34em;font-size:clamp(34px,4.2vw,70px);color:rgba(233,227,206,.84);}
 .sp-word{will-change:transform,opacity}
-.sp-line{width:min(50px,4.5vw);height:2px;border-radius:2px;background:linear-gradient(90deg,transparent,rgba(170,186,255,.75),transparent)}
+.sp-line{width:min(50px,4.5vw);height:2px;border-radius:2px;background:linear-gradient(90deg,transparent,rgba(174,204,171,.75),transparent)}
 /* ripple: the chosen case first, then outward to each side; the text and buttons last */
 #app.intro-ripple #scene{opacity:1;transition:none}
 #app.intro-ripple .slot:not(.far){animation:slotIn .75s cubic-bezier(.2,.8,.25,1) backwards;animation-delay:var(--rd,0ms)}
@@ -690,7 +690,7 @@ html.no-splash #splash{display:none}
 @keyframes hudIn{from{opacity:0}to{opacity:1}}
 #splash.cv .sp-word,#splash.cv .sp-line{display:none} /* drawn by its own thread instead (splash-worker.js) */
 #splash .sp-canvas{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)} /* over the page copy, exactly where it is */
-.sp-word{color:rgba(214,220,255,.84)}
+.sp-word{color:rgba(233,227,206,.84)}
 .sp-canvas{display:block;will-change:transform}
 /* the page copy sits exactly where the logo thread draws it (centre of a 260 px tall canvas, word at 46%), so the hand-over is invisible */
 #splash{--spfs:clamp(34px,4.2vw,70px)}

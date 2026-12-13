@@ -4,10 +4,10 @@
 // quiet and the next start tries again.
 const https = require('https');
 
-const REPO = 'sassiestrhihno/boxshelf-beta';
+const REPO = 'ahmedagain/Tome';
 // (beta.11) releases are also built in public from the source repo (its "Release build" workflow): both lists are read,
 // the newest version wins, and on a tie the beta page (with the full notes) is the one opened
-const REPOS = [REPO, 'sassiestrhihno/boxshelf-source'];
+const REPOS = [REPO];
 const PAGE = `https://github.com/${REPO}`;
 const LINKS = { page: PAGE, releases: `${PAGE}/releases`, issues: `${PAGE}/issues/new/choose` };
 
@@ -41,7 +41,7 @@ function compare(a, b) {
 
 function getJson(url, version) {
   return new Promise((resolve, reject) => {
-    const req = https.get(url, { headers: { 'User-Agent': `Boxshelf/${version}`, Accept: 'application/vnd.github+json' } }, res => {
+    const req = https.get(url, { headers: { 'User-Agent': `Tome/${version}`, Accept: 'application/vnd.github+json' } }, res => {
       if (res.statusCode !== 200) { res.resume(); return reject(new Error(`GitHub answered ${res.statusCode}`)); }
       let b = ''; res.setEncoding('utf8');
       res.on('data', c => { b += c; if (b.length > 2e6) req.destroy(new Error('answer too big')); });

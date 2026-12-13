@@ -21,6 +21,7 @@ const send = (ch, x) => { try { D.send(ch, x); } catch {} };
 const gameMode = () => { const e = env(); return process.platform === 'linux' && !!(e.SteamGamepadUI || e.GAMESCOPE_WAYLAND_DISPLAY || e.XDG_CURRENT_DESKTOP === 'gamescope'); };
 function writable(dir) { const f = path.join(dir, `.boxshelf-write-test-${process.pid}`); try { fs.writeFileSync(f, ''); fs.unlinkSync(f); return true; } catch { return false; } }
 const WHY = {
+  'manual-only': 'Automatic installation of application updates is not enabled in Tome 0.1. Download new builds from the Tome releases page.',
   dev: 'Update now works in the downloaded Boxshelf. Get the new one from its page instead.',
   'not-portable': 'This Boxshelf isn\'t the downloaded one, so it can\'t update itself. Get the new one from its page instead.',
   'not-appimage': 'Update now works when Boxshelf runs from its AppImage. Get the new one from its page instead.',
@@ -30,22 +31,7 @@ const WHY = {
 };
 let supMemo = null, supAt = 0;
 function support() { const now = Date.now(); if (supMemo && now - supAt < 60000) return supMemo; supMemo = support0(); supAt = now; return supMemo; } // (the folder's write test, at most once a minute)
-function support0() {
-  const e = env();
-  if (process.platform === 'win32') {
-    if (!D.app.isPackaged) return { ok: false, why: 'dev' };
-    if (!e.PORTABLE_EXECUTABLE_FILE) return { ok: false, why: 'not-portable' };
-    if (!writable(D.appRoot())) return { ok: false, why: 'read-only' };
-    return { ok: true, exe: e.PORTABLE_EXECUTABLE_FILE };
-  }
-  if (process.platform === 'linux') {
-    if (!D.app.isPackaged || !e.APPIMAGE) return { ok: false, why: 'not-appimage' };
-    if (process.arch !== 'x64') return { ok: false, why: 'arch' };
-    if (!writable(path.dirname(e.APPIMAGE))) return { ok: false, why: 'read-only' };
-    return { ok: true, appImage: e.APPIMAGE };
-  }
-  return { ok: false, why: 'platform' };
-}
+function support0() { return { ok: false, why: 'manual-only' }; }
 function view() { const s = support(); return { ...st, support: s.ok, why: s.ok ? '' : WHY[s.why] || '', selfRestart: !gameMode() }; }
 function set(x) { st = { ...x }; send('update:state', view()); return view(); }
 const updateDir = () => path.join(dataDir(), 'update');
