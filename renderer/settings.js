@@ -383,13 +383,13 @@ function build(){
   ]},
   // (beta.8) video previews (app.js PV, main/previews.js, main/ytclips.js): a section of its own, easy to find (it was a
   // page inside Box art & manuals). Left out where previews don't exist yet (Android: see below SECTIONS).
-  {g:"Library",id:"previews",name:"Video previews",ic:"pv",dot:()=>clipNeed()?"warn":null,lead:"Rest on a game and its preview plays. Videos you already have come first, then Steam's trailers for Steam games, then console trailers from YouTube.",rows:[
+  {g:"Library",id:"previews",name:"Video previews",ic:"pv",dot:()=>clipNeed()?"warn":null,lead:"Rest on a game and its preview plays. Videos you already have come first, then console trailers from YouTube.",rows:[
     C("Play previews","ui.previews",()=>window.bsPlatform&&bsPlatform.os==="android"?[["off","Off"],["details","In Details"]]:[["off","Off"],["details","In Details"],["shelf","Details and shelf"]],"off",
       "In Details: under the game's art, or in its Media tab. Details and shelf: softly behind the cases too while you rest on a game.",{keys:"video preview trailer snap movie playnite"}),
     // (beta.8) console trailers (main/ytclips.js): the switch, then the helper (fetched once) or what's kept
-    T("Console trailers","ui.previewClips",true,"Saves the first 20 seconds of a console game's YouTube trailer as a small clip, so it plays behind the shelf and in Details just like a Steam trailer. Made the first time you rest on a game, never in bulk, and kept in Tome's data folder (the Steam and console clips share 400 MB; the oldest go first). With a ScreenScraper account, a real gameplay clip comes first; with an IGDB key, the game's official trailer next. Videos that look like another game's (a demo disc, a top 10) are skipped, and Change trailer in a game's Details picks one yourself.",{when:()=>gp("ui.previews")!=="off"&&clipOk(),keys:"console trailers youtube clips download playnite video preview shelf"}),
+    T("Console trailers","ui.previewClips",true,"Saves the first 20 seconds of a console game's YouTube trailer as a small clip, so it plays behind the shelf and in Details. Made the first time you rest on a game, never in bulk, and kept in Tome's data folder (the oldest clips are removed when the cache is full). With a ScreenScraper account, a real gameplay clip comes first; with an IGDB key, the game's official trailer next. Videos that look like another game's (a demo disc, a top 10) are skipped, and Change trailer in a game's Details picks one yourself.",{when:()=>gp("ui.previews")!=="off"&&clipOk(),keys:"console trailers youtube clips download playnite video preview shelf"}),
     {t:"dyn",fn:clipRows},
-    T("Play previews with sound","ui.previewSound",false,"Off: previews play silently (Steam's trailer clips are always silent).",{when:()=>gp("ui.previews")!=="off",keys:"video preview sound audio mute"}),
+    T("Play previews with sound","ui.previewSound",false,"Off: previews play silently.",{when:()=>gp("ui.previews")!=="off",keys:"video preview sound audio mute"}),
     C("Start a preview after","ui.previewDelay",[[0.5,"Half a second"],[1,"1 second"],[1.5,"1.5 seconds"],[2,"2 seconds"],[3,"3 seconds"],[5,"5 seconds"],[8,"8 seconds"],[10,"10 seconds"],[15,"15 seconds"]],5,"How long you rest on a game before its preview starts (on the shelf, half a second more, so browsing quickly stays calm).",{when:()=>gp("ui.previews")!=="off",keys:"video preview delay wait"}),
     // (beta.9: the Thor only. On Windows, Overview's box never loads YouTube's player by itself, it lagged and took the
     // controller away; full screen opens the trailer either way)
@@ -486,7 +486,7 @@ function regroup(S){
       ap&&ap.rows.length?M("Media apps","lib-apps","Stremio and Nuvio on the Media shelf.",ap.lead,whole("apps"),{keys:"stremio nuvio media apps",ns:true}):null,
       take("shelf","My shelves"),take("shelf","Console order"),take("art","Hidden games")];
     const mo=more("consoles",[take("consoles","Find emulators again"),take("consoles","RocketLauncher"),take("consoles","Start games through RocketLauncher"),take("consoles","Front end RocketLauncher is told"),take("display","Seamless play"),...rest("consoles")]);
-    out.push({g:"",id:"consoles",name:"Library",ic:"games",alias:["pc","custom","apps","library"],badge:(secOf("consoles")||{}).badge,dot:()=>attnList().some(x=>!x.tip)?"warn":null,
+    out.push({g:"",id:"consoles",name:"Library",ic:"games",alias:["library"],badge:(secOf("consoles")||{}).badge,dot:()=>attnList().some(x=>!x.tip)?"warn":null,
       lead:"Your consoles, their emulators and your games: where Tome finds them and what goes on the shelves.",rows:[...rows,mo].filter(Boolean)})}
   // ---- Look ----
   {const rows=[...all("display","Theme","Keep themes moving while you scroll","Custom themes","Interface size","Clock","Startup animation","Bottom screen","Text size"),
@@ -610,8 +610,7 @@ function kidRows0(k){const R=[];
   R.push(H(""),infoRow("Forgot the PIN?","",{text:"Close Tome, open config.json in its data folder and delete the \"kid\" part"}));
   return R}
 function kidShelfList(){const L=consoleList().filter(c=>sysCfg(c.id).enabled!==false).map(c=>({id:c.id,name:c.name}));
-  if(cfg.steam&&cfg.steam.enabled!==false)L.push({id:"pc",name:"PC"});L.push({id:"custom",name:"Custom"});
-  if(Object.values(cfg.apps||{}).some(a=>a&&a.enabled!==false&&a.path))L.push({id:"media",name:"Media"});return L}
+  return L}
 /* Accounts & services: each service's own page (sub {kind:"svc",id}) */
 function svcRow(id,info,keys){return {t:"action",label:SVC_N[id],status:id,open:true,info,keys,run:()=>openSub({kind:"svc",id}),...(id==="ra"?{sub:()=>{const t=raSummary();return t?{text:"Emulators: "+t}:null}}:{})}}
 // built once per service: the text editor finds its row by identity (edit.row===r), so the rows must stay the same objects
@@ -882,7 +881,7 @@ function conPages(id){
 }
 const consolePage=id=>conPages(id).main,conAdvPage=id=>conPages(id).adv;
 // the console order: A picks a shelf up, up / down moves it, A (or B) puts it down
-function orderList(){const known=[...consoleList().filter(c=>sysCfg(c.id).enabled!==false).map(c=>[c.id,c.name]),...(cfg.steam&&cfg.steam.enabled!==false?[["pc","PC"]]:[]),["media","Media"]];
+function orderList(){const known=consoleList().filter(c=>sysCfg(c.id).enabled!==false).map(c=>[c.id,c.name]);
   const saved=(cfg.ui.shelfOrder||[]).filter(id=>known.some(k=>k[0]===id));return {known,order:[...saved,...known.map(k=>k[0]).filter(id=>!saved.includes(id))]}}
 function orderPage(){const {known,order}=orderList(),nm=id=>(known.find(k=>k[0]===id)||[id,id])[1];
   return {g:"Tome",id:"order",name:"Console order",ic:"shelf",lead:"The order of the shelves along the top. Home always comes first. Pick one up, move it, put it down.",

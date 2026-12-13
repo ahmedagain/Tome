@@ -96,7 +96,6 @@ These features are present in the current source. Compatibility testing is ongoi
 - Favourites and recently played games.
 - Playtime tracking.
 - RetroAchievements integration.
-- Steam and PC game integration.
 - Custom themes and console models.
 - Navigation sounds and optional ambient music.
 - Phone companion functionality.
@@ -243,7 +242,7 @@ clear pull request descriptions and appropriate testing.
 
 ## Credits and Acknowledgements
 
-Tome is an independent derivative of [Boxshelf](https://github.com/sassiestrhihno/boxshelf-source) by Rhihno and contributors. Based on [upstream revision `8c6b0ab`](https://github.com/sassiestrhihno/boxshelf-source/commit/8c6b0abdda7141c5ed0501c323a90c2c1b8d8e78). [Original documentation](README.upstream.md).
+Tome is an independent derivative of [Boxshelf](https://github.com/sassiestrhihno/boxshelf-source) by Rhihno and contributors. The project was inspired by frontends such as Xora, Lichii and SUMEE.
 
 ### Open-Source Technologies
 
