@@ -1,7 +1,7 @@
 {
   "name": "tome",
   "productName": "Tome",
-  "version": "1.0.0",
+  "version": "1.0.0-alpha.1",
   "description": "A controller-first library for physical game collections",
   "license": "GPL-3.0-only",
   "main": "main.js",

@@ -115,12 +115,21 @@ jobs:
         run: |
           set -euo pipefail
           version="$(node -p "require('./package.json').version")"
-          [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          [[ "$version" =~ ^(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)(-(alpha|beta|rc)[.][1-9][0-9]*)?$ ]]
+          # A final 1.x version requires a separate stable-release approval.
+          if [[ ! "$version" =~ ^0[.] && ! "$version" =~ -(alpha|beta|rc)[.][1-9][0-9]*$ ]]; then
+            echo "No preview publication for a final-version tag."
+            exit 0
+          fi
+          title="Tome v$version"
+          if [[ "$version" =~ -alpha[.]([1-9][0-9]*)$ ]]; then
+            title="Tome ${version%-alpha.*} Alpha ${BASH_REMATCH[1]}"
+          fi
           if gh release view "v$version" >/dev/null 2>&1; then
             echo "Version already released; increment the patch version for a new build."
             exit 0
           fi
           node scripts/release-notes.js "$version" > notes.md
-          printf '\nWindows preview; automated setup, reinstall-preservation and installed fresh-start smoke tests passed. Real controller, emulator and hardware coverage is not yet complete. The setup and application are unsigned. Choose a writable dedicated Tome folder.\n\nGPL-3.0-only source is available in the source archive attached to this release. See LICENSE and THIRD-PARTY-NOTICES.md.\n' >> notes.md
+          printf '\nExperimental Windows prerelease; not a stable release. Automated setup, reinstall-preservation and installed fresh-start smoke tests passed. Real controller, emulator and hardware coverage is not yet complete. The setup and application are unsigned. Choose a writable dedicated Tome folder.\n\nGPL-3.0-only source is available in the source archive attached to this release. See LICENSE and THIRD-PARTY-NOTICES.md.\n' >> notes.md
           (cd release && sha256sum --check SHA256SUMS.txt)
-          gh release create "v$version" release/Tome-Setup.exe --target "$GITHUB_SHA" --title "Tome v$version" --notes-file notes.md --prerelease
+          gh release create "v$version" release/Tome-Setup.exe --target "$GITHUB_SHA" --title "$title" --notes-file notes.md --prerelease
