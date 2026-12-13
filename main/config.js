@@ -187,7 +187,7 @@ async function pump() {
 }
 function save(cfg) {
   if (!isObj(cfg)) throw new Error('Not a settings object.');
-  if (readBlocked) throw new Error('Your settings file couldn\'t be read when Boxshelf started (another program had it locked), so it won\'t be overwritten. Restart Boxshelf to load it.');
+  if (readBlocked) throw new Error('Your settings file couldn\'t be read when Tome started (another program had it locked), so it won\'t be overwritten. Restart Tome to load it.');
   lastJson = waiting = JSON.stringify(cfg, null, 2);
   pump();
   return cfg;

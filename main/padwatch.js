@@ -609,7 +609,7 @@ function start(comboName, holdMs, onQuit, opts = {}) {
       if ((line === 'HOME' || line.startsWith('HOME ')) && opts.onHome) { homeNin = line === 'HOME 4'; try { opts.onHome(line === 'HOME 5' ? 'ps' : line === 'HOME 4' ? 'nintendo' : ''); } catch (e) { log('padwatch onHome', e.message); } } // (the pad's prompts: slot 5 PlayStation, 4 Nintendo, XInput unknown)
       if (line.startsWith('BTN ') && opts.onButton) { const [, name, d] = line.split(' '); try { opts.onButton(name, d === '1'); } catch {} }
       if (line.startsWith('KEYS-DONE ') || line.startsWith('KEYS-FAIL ')) { const ok = line.startsWith('KEYS-DONE'), id = line.slice(10).trim(); const f = pendingKeys.get(id); if (f) { pendingKeys.delete(id); if (!ok) log('padwatch: the game window could not be brought to the front, keys not sent'); try { f(ok); } catch {} } }
-      if (line.startsWith('FOCUSED ')) { if (line.endsWith('1')) focusWant = null; } if (line.startsWith('FOCUSED ')) log('padwatch: gave Boxshelf the focus', line.endsWith('1') ? 'ok' : '(Windows refused)');
+      if (line.startsWith('FOCUSED ')) { if (line.endsWith('1')) focusWant = null; } if (line.startsWith('FOCUSED ')) log('padwatch: gave Tome the focus', line.endsWith('1') ? 'ok' : '(Windows refused)');
       if (line === 'FULLSCREEN-SKIPPED') log('padwatch: app never came to the front, fullscreen key not sent');
     }
   });

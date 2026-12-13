@@ -29,13 +29,13 @@ function cleanEnv(src) {
     if (!e[k]) continue; const v = e[k].split(':').filter(p => p && !p.startsWith(dir)).join(':'); if (v) e[k] = v; else delete e[k]; }
   return e;
 }
-function start(exe, args, onExit, env) { // env: the emulator's own environment (PS5: the KytyJets preset); else Boxshelf's
+function start(exe, args, onExit, env, diagnostics = false) { // env: the emulator's own environment (PS5: the KytyJets preset); else Boxshelf's
   exe = exe && expand(String(exe).trim().replace(/^"(.*)"$/, '$1')); // same rules as the Settings check: %VAR%, {app}, pasted "quotes"
   if (!exe || !isFile(exe)) throw new Error(`Can't find ${exe || 'the program'}. Check its path in Settings.`);
   if (running) throw new Error(busyMessage());
   // detached: on Windows a normal child sits in Node's kill-on-close job object, so a Boxshelf crash or update restart
   // would take the emulator (and its unsaved game) with it. Not unref'd: the 'exit' event must still reach us.
-  const opts = Object.assign({ cwd: path.dirname(exe), windowsHide: false, stdio: 'ignore', detached: true }, env ? { env } : process.platform === 'linux' ? { env: cleanEnv(process.env) } : {});
+  const opts = Object.assign({ cwd: path.dirname(exe), windowsHide: false, stdio: diagnostics ? ['ignore', 'ignore', 'pipe'] : 'ignore', detached: true }, env ? { env } : process.platform === 'linux' ? { env: cleanEnv(process.env) } : {});
   // a .bat / .cmd can't be spawned directly (Node refuses them with EINVAL since its 2024 security fix): run it through
   // cmd.exe with every argument quoted, so a ROM name with & or spaces stays one argument
   let child;
@@ -48,19 +48,20 @@ function start(exe, args, onExit, env) { // env: the emulator's own environment 
   // RocketLauncher, instead of waiting out the force timer and killing the emulator before it saves
   if (process.platform === 'win32' && /\.(bat|cmd)$/i.test(exe)) child.closeKids = true;
   try { onEvent('process started', child.pid); } catch {} // (beta.12, Seamless play: the launch timeline)
-  const started = Date.now(); let done = false, spawned = false;
-  const finish = info => { if (done) return; done = true; running = null; onExit({ ...info, ms: Date.now() - started }); };
+  const started = Date.now(); let done = false, spawned = false, stderr = '';
+  if (child.stderr) { child.stderr.setEncoding('utf8'); child.stderr.on('data', chunk => { stderr = (stderr + chunk).slice(-4096); }); child.stderr.on('error', () => {}); }
+  const finish = info => { if (done) return; done = true; running = null; onExit({ ...info, ms: Date.now() - started, ...(diagnostics && stderr ? { stderr } : {}) }); };
   child.on('spawn', () => { spawned = true; });
   // failedToStart: the program never ran (EACCES, a bad exe, blocked by antivirus), so it wasn't a play
   // (beta.12) only an error before the program ran ends it here: a later one (a kill() that failed, say) doesn't mean the
   // game stopped, and ending it would bring the shelf back over a running game; its real 'exit' still comes
   child.on('error', err => { if (!spawned) finish({ code: -1, error: err.message, failedToStart: true }); });
-  child.on('exit', code => finish({ code }));
+  child.on('exit', (code, signal) => finish({ code, signal }));
   return { pid: child.pid, args };
 }
 
 function launchGame(sysCfg, rom, onExit, extraArgs = [], env = null) {
-  return start(sysCfg.emulator, [...extraArgs, ...buildArgs(sysCfg.gameArgs, rom)], onExit, env);
+  return start(sysCfg.emulator, [...extraArgs, ...buildArgs(sysCfg.gameArgs, rom)], onExit, env, true);
 }
 
 function launchEmulator(sysCfg, onExit) {

@@ -165,8 +165,13 @@ app.setPath('userData', path.join(paths.appRoot(), 'data'));
 // data\Crashpad (the newest 10 are kept), so a crash can be looked into afterwards
 try { app.setPath('crashDumps', path.join(paths.appRoot(), 'data', 'Crashpad')); require('electron').crashReporter.start({ uploadToServer: false, compress: true }); } catch {}
 
-// Write problems to data\\boxshelf.log so they can be looked at later.
-const LOG = path.join(paths.appRoot(), 'data', 'boxshelf.log');
+// Write problems to data\\tome.log so they can be looked at later.
+const LOG = path.join(paths.appRoot(), 'data', 'tome.log');
+// Preserve previous releases' diagnostics: migrate only when the destination is absent.
+for (const suffix of ['', '.old']) {
+  const legacy = path.join(paths.appRoot(), 'data', 'boxshelf.log' + suffix);
+  try { if (fs.existsSync(legacy) && !fs.existsSync(LOG + suffix)) fs.renameSync(legacy, LOG + suffix); } catch {}
+}
 // the user's home folder is written as ~ (logs get shared for help); the log is rotated at 2 MB (one older copy kept)
 const HOME_RE = (() => { const h = require('os').homedir(); return h ? new RegExp(h.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi') : null; })();
 // (beta.10) everything that could name the person, in every form a path takes: the home folder with \ / \\ (JSON) %5C %2F
@@ -401,7 +406,7 @@ function createWindow() {
     const w0 = win, again = () => { if (win !== w0 || !alive()) return; if (launcher.isRunning()) { setTimeout(again, 2000); return; } log('Reloading the screen after a crash'); win.reload(); };
     setTimeout(again, 600);
   });
-  win.on('closed', () => { log('Quit: the Boxshelf window was closed'); win = null; app.quit(); }); // hidden helper windows (Home overlay, manual renderer) must not keep Boxshelf alive
+  win.on('closed', () => { log('Quit: the Tome window was closed'); win = null; app.quit(); }); // hidden helper windows (Home overlay, manual renderer) must not keep Boxshelf alive
   // (beta.6) the taskbar hidden for a game comes back the moment you leave the fullscreen shelf: another app, the Start
   // menu, minimized, windowed (see taskbarBack)
   for (const ev of ['blur', 'leave-full-screen', 'minimize', 'hide']) win.on(ev, () => taskbarLeave(ev));
@@ -528,6 +533,7 @@ function stepIn() {
 // the game's window is fullscreen: lift the cover a beat later (its first frame), never sooner than 0.8 s in
 function liftCover() {
   const t = coverTimer; if (!t || !t.lift) return;
+  if (lastLaunch) lastLaunch.windowReady = true;
   seamless.mark('window up');
   const wait = Math.max(350, (t.minMs || 800) - (Date.now() - t.at));
   setTimeout(() => { if (coverTimer === t) { log('game window ready: lifting the loading screen'); t.lift(); } }, wait);
@@ -643,8 +649,10 @@ function onExit(info) {
   taskbarHide(); // (beta.14) a game that ended by itself (no quit cover): hidden before the fullscreen shelf comes back, as before
   // (1.82) a game's emulator that closed by itself within 5 s (a missing BIOS, keys or firmware, bad launch options) wasn't a
   // play: the shelf says which emulator closed instead of quietly coming back, and the history isn't touched
-  const quick = !!(info && !info.failedToStart && info.code !== -1 && !quitAt && runKind === 'game' && lastLaunch && info.ms < 5000);
-  if (quick) { const def = CONSOLES.find(c => c.id === lastLaunch.systemId); info = { ...info, quick: true, emulatorName: (def && def.emulatorName) || 'The emulator', flatpakFix: flatpakFix(lastLaunch) }; log('Emulator closed right away:', info.emulatorName, 'code', info.code, info.ms + ' ms'); }
+  const quick = !!(info && !info.failedToStart && info.code !== -1 && !quitAt && runKind === 'game' && lastLaunch && (info.ms < 5000 || (!lastLaunch.windowReady && info.ms < 30000 && coverTimer)));
+  if (runKind === 'game' && lastLaunch && info) { log('Emulator exit:', path.basename(lastLaunch.exe || '') || lastLaunch.systemId, 'code', info.code, 'signal', info.signal || 'none', info.ms + ' ms', 'window ready:', !!lastLaunch.windowReady); if (info.stderr) log('Emulator diagnostic:', scrubText(info.stderr)); }
+  if (quick) { const def = CONSOLES.find(c => c.id === lastLaunch.systemId); info = { ...info, quick: true, emulatorName: (lastLaunch.exe && path.basename(lastLaunch.exe, path.extname(lastLaunch.exe))) || (def && def.emulatorName) || 'The emulator', flatpakFix: flatpakFix(lastLaunch) }; log('Emulator closed before gameplay:', info.emulatorName, 'code', info.code, info.ms + ' ms'); }
+  if (info && info.stderr) { const { stderr, ...publicInfo } = info; info = publicInfo; }
   if (quitAt) { log('game closed', Date.now() - quitAt, 'ms after Quit' + (Date.now() - quitAt > 2400 ? ' (had to be forced)' : '')); quitAt = 0; }
   padwatch.stop(); homemenu.end(); if (info && (info.failedToStart || info.quick)) historyUndo(); else historyEnd();
   if (coverTimer && coverTimer.keep) clearInterval(coverTimer.keep);
@@ -969,7 +977,7 @@ ipcMain.on('home:meta', (e, m) => { if (!m || typeof m !== 'object') return; con
 emucfg.init(log);
 modelfind.init(log);
 app.on('will-quit', () => { try { config.flush(); } catch {} }); // (beta.9: settings still waiting to be written go to disk now)
-app.on('before-quit', () => { if (tbHidden) { tbHidden = false; padwatch.stop(); padwatch.taskbarSync(true); try { fs.unlinkSync(tbMark()); } catch {} log('Taskbar back (Boxshelf quitting)'); } /* (beta.6) */ clearTimeout(scaleT); historyEnd(); companion.stop().catch(() => {}); /* the phone companion's server and its connections */ padwatch.stop(); wiimote.stop(); homemenu.end(); modelfind.stop(); clearQuitCover(); clearTimeout(focusOnlyT); if (coverTimer) { clearInterval(coverTimer.keep); clearTimeout(coverTimer); coverTimer = null; }
+app.on('before-quit', () => { if (tbHidden) { tbHidden = false; padwatch.stop(); padwatch.taskbarSync(true); try { fs.unlinkSync(tbMark()); } catch {} log('Taskbar back (Tome quitting)'); } /* (beta.6) */ clearTimeout(scaleT); historyEnd(); companion.stop().catch(() => {}); /* the phone companion's server and its connections */ padwatch.stop(); wiimote.stop(); homemenu.end(); modelfind.stop(); clearQuitCover(); clearTimeout(focusOnlyT); if (coverTimer) { clearInterval(coverTimer.keep); clearTimeout(coverTimer); coverTimer = null; }
   romWatchers.forEach(w => { try { w.close(); } catch {} }); romWatchers = []; clearTimeout(romWatchT); clearTimeout(iconLateT); Object.values(retestT).forEach(clearTimeout); if (moving) clearTimeout(moving.t); });
 function handle(name, fn) {
   ipcMain.handle(name, async (e, ...args) => {
@@ -1741,7 +1749,7 @@ async function launchGameNow(systemId, file, sc) {
   let r; try { r = launcher.launchGame(sc, rom, onExit, extra, env); } catch (e) { wiimote.resume(); taskbarShow('the game did not start'); throw e; } runKind = 'game'; pendingPower = null; launcher.setRunningName(gameTitleOf(systemId, file)); if (linux.isLinux) linuxpad.begin(() => closeGame()); // (beta.9: hold Select + Start to close it)
   // (Dolphin: once it has the remote, Boxshelf listens alongside for a held Home; listening only, nothing is sent)
   if (systemId === 'gc' || systemId === 'wii' || /dolphin/i.test(path.basename(sc.emulator || ''))) setTimeout(() => { if (launcher.isRunning()) wiimote.watch(); }, 4000);
-  lastLaunch = { systemId, at: Date.now(), rom: String(rom || ''), exe: String(sc.emulator || '') }; historyStart(systemId + ':' + file); // (beta.12: the game and emulator, for the Linux Flatpak hint)
+  lastLaunch = { systemId, at: Date.now(), rom: String(rom || ''), exe: String(sc.emulator || ''), windowReady: false }; log('Emulator launch:', path.basename(sc.emulator), 'arguments:', scrubText(JSON.stringify(r.args || []))); historyStart(systemId + ':' + file); // (beta.12: the game and emulator, for the Linux Flatpak hint)
   const def = CONSOLES.find(c => c.id === systemId);
   if (cfg.ui.homeMenu !== false) homemenu.begin({ systemId, exe: sc.emulator, systemName: def ? def.name : systemId, hotkeys: sc.hotkeys, file });
   const base = ipl ? (sc.iplCoverSeconds ?? 2.5) : (+sc.coverSeconds || 0);
@@ -1833,7 +1841,7 @@ function rommSync(delayMs = 0) {
     const before = rommLib ? rommLib.count : -1, lib = await romm.library({}); if (!lib || !lib.consoles) return lib; rommLib = lib;
     const cv = await romm.covers(Object.values(lib.consoles).flat(), { max: 500 }).catch(() => null); if (cv && cv.downloaded) rommLib = await romm.cached().catch(() => rommLib);
     if (alive() && (lib.fetched || lib.removed || (cv && cv.downloaded) || before !== lib.count)) win.webContents.send('library:changed', { romm: 1 });
-    log('RomM sync:', lib.count, 'games', lib.offline ? '(offline: the saved copy)' : '', lib.skipped && lib.skipped.platforms ? `(${lib.skipped.platforms} platforms Boxshelf has no shelf for)` : ''); return lib;
+    log('RomM sync:', lib.count, 'games', lib.offline ? '(offline: the saved copy)' : '', lib.skipped && lib.skipped.platforms ? `(${lib.skipped.platforms} platforms Tome has no shelf for)` : ''); return lib;
   }).catch(e => { log('RomM sync', e.message); return null; }).finally(() => { rommSyncing = null; });
   return rommSyncing;
 }
@@ -1852,7 +1860,7 @@ async function rommFetch(sysId, file) {
     if (res.zip && res.extracted === false) throw new Error(`${r.title} came as a zip Tome couldn't unpack. It's in ${dir}.`);
     rommLocalSet(r.rommId, f); log('RomM download:', r.title, res.resumed ? '(resumed)' : '', res.verified ? '(checked)' : ''); return f;
   } catch (e) {
-    const why = { aborted: 'Download stopped. Press Play again to carry on from where it was.', 'hash-mismatch': "The download didn't match RomM's copy (checked and removed). Press Play to try again.", auth: 'RomM turned Boxshelf away: pair it again in Settings → Accounts & services → RomM.', 'not-found': "RomM doesn't have that game any more.", 'no-space': 'Not enough free space for it on this drive.', offline: "RomM can't be reached right now." }[e && e.code];
+    const why = { aborted: 'Download stopped. Press Play again to carry on from where it was.', 'hash-mismatch': "The download didn't match RomM's copy (checked and removed). Press Play to try again.", auth: 'RomM turned Tome away: pair it again in Settings → Accounts & services → RomM.', 'not-found': "RomM doesn't have that game any more.", 'no-space': 'Not enough free space for it on this drive.', offline: "RomM can't be reached right now." }[e && e.code];
     throw new Error(why || ('RomM: ' + (e && e.message || e)));
   } finally { if (rommDl === ctl) rommDl = null; }
 }
@@ -2959,14 +2967,14 @@ handle('settings:backup', async ({ keys } = {}) => { /* (beta.14) keys: "Include
   const r = await dialog.showSaveDialog(alive() ? win : undefined, { title: 'Back up Tome settings', defaultPath: freeName(dir, `Tome settings ${keys ? 'with keys ' : ''}${stamp()}`, '.json'), filters: [{ name: 'Tome settings', extensions: ['json'] }] });
   if (!r || r.canceled || !r.filePath) return { ok: false, canceled: true };
   const h = loadHistory(), hist = {}; for (const [k, v] of Object.entries(h)) hist[k] = { count: v.count, ms: v.ms, last: v.last, ...(v.first ? { first: v.first } : {}), ...(v.long ? { long: v.long } : {}) };
-  const data = { app: 'Boxshelf', version: app.getVersion(), backup: BACKUP_V, at: new Date().toISOString(), config: stripSecrets(cfg), history: hist, ...updateflow.backupExtra(cfg, !!keys) };
+  const data = { app: 'Tome', version: app.getVersion(), backup: BACKUP_V, at: new Date().toISOString(), config: stripSecrets(cfg), history: hist, ...updateflow.backupExtra(cfg, !!keys) };
   try { await fs.promises.writeFile(r.filePath + '.tmp', JSON.stringify(data, null, 1), keys ? { mode: 0o600 } : undefined); await fs.promises.rename(r.filePath + '.tmp', r.filePath); }
   catch (e) { try { await fs.promises.unlink(r.filePath + '.tmp'); } catch {} log('settings backup failed', e.message); return { ok: false, error: e.message }; }
   log('Settings backed up'); return { ok: true, file: r.filePath };
 });
 // checks a parsed backup; returns the reason it can't be used, or ''
 function badBackup(b) {
-  if (!isPlain(b) || b.app !== 'Boxshelf') return 'That isn\'t a compatible Tome settings backup.';
+  if (!isPlain(b) || !['Tome', 'Boxshelf'].includes(b.app)) return 'That isn\'t a compatible Tome settings backup.';
   if (typeof b.version !== 'string' || !/^\d+(\.\d+)*/.test(b.version)) return 'That backup has no application version.';
   if (!isPlain(b.config) || !isPlain(b.config.ui) || !isPlain(b.config.systems)) return 'That backup has no settings in it.';
   if (b.history != null && !isPlain(b.history)) return 'The play history in that backup is damaged.';
@@ -2988,7 +2996,7 @@ function mergeHistory(h, add) {
   return n;
 }
 handle('settings:restore', async () => {
-  const r = await openDialog(alive() ? win : undefined, { title: 'Restore Tome settings', properties: ['openFile'], filters: [{ name: 'Boxshelf settings', extensions: ['json'] }] });
+  const r = await openDialog(alive() ? win : undefined, { title: 'Restore Tome settings', properties: ['openFile'], filters: [{ name: 'Tome settings', extensions: ['json'] }] });
   if (!r || r.canceled || !r.filePaths || !r.filePaths[0]) return { ok: false, canceled: true };
   let b; try { const st = await fs.promises.stat(r.filePaths[0]); if (st.size > 32 * 1024 * 1024) return { ok: false, error: 'That file is too big to be a settings backup.' }; b = JSON.parse(await fs.promises.readFile(r.filePaths[0], 'utf8')); }
   catch (e) { return { ok: false, error: 'That file couldn\'t be read as a settings backup.' }; }
@@ -3035,10 +3043,11 @@ async function reportInfo() {
 let reporting = null;
 handle('app:reportProblem', () => reporting || (reporting = makeReport().finally(() => { reporting = null; })));
 async function makeReport() {
-  let desk; try { desk = app.getPath('desktop'); } catch {} if (!desk || !fs.existsSync(desk)) desk = require('os').homedir();
-  const name = `Tome problem report ${stamp()}`, tmp = await fs.promises.mkdtemp(path.join(require('os').tmpdir(), 'boxshelf-report-'));
+  const desk = path.join(paths.appRoot(), 'reports');
+  await fs.promises.mkdir(desk, { recursive: true });
+  const name = `Tome problem report ${stamp()}`, tmp = await fs.promises.mkdtemp(path.join(require('os').tmpdir(), 'tome-report-'));
   try {
-    for (const [f, n] of [[LOG, 'boxshelf.log'], [LOG + '.old', 'boxshelf.log.old']]) { try { await fs.promises.writeFile(path.join(tmp, n), scrubText(await fs.promises.readFile(f, 'utf8'))); } catch {} }
+    for (const [f, n] of [[LOG, 'tome.log'], [LOG + '.old', 'tome.log.old']]) { try { await fs.promises.writeFile(path.join(tmp, n), scrubText(await fs.promises.readFile(f, 'utf8'))); } catch {} }
     const c = stripSecrets(cfg); if (c.ra) delete c.ra.user; // the account name isn't needed to help
     await fs.promises.writeFile(path.join(tmp, 'config.json'), scrubText(JSON.stringify(c, null, 2)));
     await fs.promises.writeFile(path.join(tmp, 'info.txt'), scrubText(await reportInfo()));
@@ -3155,7 +3164,7 @@ app.on('session-created', denyPermissions);
 if (firstInstance) app.whenReady().then(() => { try { startUp(); } catch (e) {
   // something on this PC stops Boxshelf from starting (a read-only folder, a damaged file): say so, don't hang invisibly
   log('ERROR starting', e && e.stack || e);
-  try { dialog.showErrorBox('Tome could not start', `${e && e.message || e}\n\nDetails are in data\\boxshelf.log. Tome needs to be able to write to its own folder.`); } catch {}
+  try { dialog.showErrorBox('Tome could not start', `${e && e.message || e}\n\nDetails are in data\\tome.log. Tome needs to be able to write to its own folder.`); } catch {}
   try { app.exit(1); } catch { process.exit(1); }
 } });
 function startUp() {

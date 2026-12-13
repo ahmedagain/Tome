@@ -6,6 +6,12 @@
 //   sections: [{ h, items: [[headline, more]] }] }; newest first.
 window.BS_WHATSNEW = [
   {
+    tome: true, version: '0.1.2', title: 'Folder setup and launch diagnostics',
+    highlights: ['Choose where Tome is installed with Tome-Setup.exe', 'Tome-named logs and problem reports stay in the installation folder', 'Report emulator exits before gameplay and record launch diagnostics'],
+    platforms: ['Windows preview; physical emulator validation still required.'],
+    sections: [{ h: 'Windows', items: [['Setup', 'Choose a dedicated writable folder; the setup places Tome.exe beside data and reports, and does not remove existing data on reinstall.'], ['Diagnostics', 'New logs use data/tome.log; existing legacy logs are retained or migrated. Reports are saved inside Tome/reports.'], ['Game launches', 'Capture bounded emulator error output and show a useful error when an emulator exits during its loading cover. The actual Ryubing failure still requires an emulator retest.'], ['Branding', 'Use Tome labels for new settings backups, reports and focus logs while keeping compatibility with older settings.']] }]
+  },
+  {
     tome: true, version: '0.1.1', title: 'Branding and startup refinement',
     highlights: ['Tome theme and coordinated interface typography', 'Book-and-disc startup mark and reduced-motion support', 'Correct desktop release history and remaining branding labels'],
     platforms: ['Windows preview; Linux and Android remain unvalidated.'],

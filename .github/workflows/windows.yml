@@ -40,14 +40,34 @@ jobs:
         run: node scripts/tome-regression-test.js
       - name: Build portable Windows executable
         run: npm run dist
-      - name: Smoke test packaged executable with fresh configuration
+      - name: Build folder setup executable
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $exe = (Resolve-Path dist/Tome.exe).Path
-          $dir = Join-Path $env:RUNNER_TEMP 'tome-smoke'
-          New-Item -ItemType Directory -Force $dir | Out-Null
-          Copy-Item $exe (Join-Path $dir 'Tome.exe')
+          $nsis = Join-Path ${env:ProgramFiles(x86)} 'NSIS/makensis.exe'
+          if (!(Test-Path $nsis)) { choco install nsis --yes --no-progress; if ($LASTEXITCODE -ne 0) { throw 'NSIS installation failed' } }
+          if (!(Test-Path $nsis)) { throw 'NSIS compiler not found' }
+          & $nsis /V2 scripts/tome-setup.nsi
+          if ($LASTEXITCODE -ne 0 -or !(Test-Path dist/Tome-Setup.exe)) { throw 'Setup build failed' }
+      - name: Install to custom folder and verify reinstall preserves data
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $setup = (Resolve-Path dist/Tome-Setup.exe).Path
+          $dir = Join-Path $env:RUNNER_TEMP 'Tome Custom Folder'
+          $p = Start-Process -FilePath $setup -ArgumentList '/S',"/D=$dir" -PassThru -Wait
+          if ($p.ExitCode -ne 0) { throw 'Setup failed' }
+          foreach ($f in @('Tome.exe','data','reports','LICENSE','THIRD-PARTY-NOTICES.md')) { if (!(Test-Path (Join-Path $dir $f))) { throw "Missing installed item: $f" } }
+          'keep this' | Set-Content (Join-Path $dir 'data/preserve-test.txt')
+          'keep report' | Set-Content (Join-Path $dir 'reports/preserve-test.txt')
+          $p = Start-Process -FilePath $setup -ArgumentList '/S',"/D=$dir" -PassThru -Wait
+          if ($p.ExitCode -ne 0 -or (Get-Content (Join-Path $dir 'data/preserve-test.txt') -Raw).Trim() -ne 'keep this' -or (Get-Content (Join-Path $dir 'reports/preserve-test.txt') -Raw).Trim() -ne 'keep report') { throw 'Reinstall failed to preserve user files' }
+          if ((Get-FileHash (Join-Path $dir 'Tome.exe')).Hash -ne (Get-FileHash dist/Tome.exe).Hash) { throw 'Installed application differs from built executable' }
+      - name: Smoke test installed executable with fresh configuration
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = Join-Path $env:RUNNER_TEMP 'Tome Custom Folder'
           $p = Start-Process -FilePath (Join-Path $dir 'Tome.exe') -ArgumentList '--windowed','--tome-smoke-test' -WorkingDirectory $dir -PassThru
           try {
             $marker = Join-Path $dir 'data/tome-smoke.json'
@@ -58,17 +78,18 @@ jobs:
             Get-Content $marker
             if (!$result.ok -or $result.version -ne (Get-Content package.json -Raw | ConvertFrom-Json).version) { throw 'Packaged startup smoke test failed' }
             if (!$p.WaitForExit(20000)) { throw 'Packaged app failed to exit' }
+            if (!(Test-Path (Join-Path $dir 'data/tome.log'))) { throw 'Tome log not created in installation folder' }
           } finally {
             if (!$p.HasExited) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
-            if (Test-Path (Join-Path $dir 'data/boxshelf.log')) { Get-Content (Join-Path $dir 'data/boxshelf.log') -Tail 100 }
+            if (Test-Path (Join-Path $dir 'data/tome.log')) { Get-Content (Join-Path $dir 'data/tome.log') -Tail 100 }
           }
       - name: Collect release files
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force release | Out-Null
-          Copy-Item dist/Tome.exe,LICENSE,THIRD-PARTY-NOTICES.md release/
-          $hash = (Get-FileHash release/Tome.exe -Algorithm SHA256).Hash.ToLowerInvariant()
-          "$hash  Tome.exe" | Set-Content release/SHA256SUMS.txt -Encoding ascii
+          Copy-Item dist/Tome-Setup.exe,LICENSE,THIRD-PARTY-NOTICES.md release/
+          $hash = (Get-FileHash release/Tome-Setup.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  Tome-Setup.exe" | Set-Content release/SHA256SUMS.txt -Encoding ascii
       - uses: actions/upload-artifact@v4
         with:
           name: Tome-Windows
@@ -98,5 +119,5 @@ jobs:
             exit 0
           fi
           node scripts/release-notes.js "$version" > notes.md
-          printf '\nWindows preview; automated fresh-start smoke test passed. Real controller, emulator and hardware coverage is not yet complete. The executable is unsigned.\n\nGPL-3.0-only source is available in the source archive attached to this release. See LICENSE and THIRD-PARTY-NOTICES.md.\n' >> notes.md
+          printf '\nWindows preview; automated setup, reinstall-preservation and installed fresh-start smoke tests passed. Real controller, emulator and hardware coverage is not yet complete. The setup and application are unsigned. Choose a writable dedicated Tome folder.\n\nGPL-3.0-only source is available in the source archive attached to this release. See LICENSE and THIRD-PARTY-NOTICES.md.\n' >> notes.md
           gh release create "v$version" release/Tome.exe release/SHA256SUMS.txt release/LICENSE release/THIRD-PARTY-NOTICES.md --target "$GITHUB_SHA" --title "Tome v$version" --notes-file notes.md --prerelease
