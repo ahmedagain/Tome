@@ -6,6 +6,12 @@
 //   sections: [{ h, items: [[headline, more]] }] }; newest first.
 window.BS_WHATSNEW = [
   {
+    tome: true, version: '1.0.0', title: 'Tome 1.0.0 preview',
+    highlights: ['Aligned application and release version information', 'Improved update version validation and stable-channel filtering', 'Windows folder setup and existing library features'],
+    platforms: ['Windows preview; full controller and emulator validation is still outstanding.'],
+    sections: [{ h: 'Release readiness', items: [['Version', 'The executable and release metadata now identify this build as 1.0.0.'], ['Updates', 'Version detection rejects malformed tags and filters prereleases on stable-version builds. Automatic update installation remains disabled; use the official release page.'], ['Known limitations', 'Integrated standalone emulator acquisition and other roadmap features remain incomplete or unverified. Ryubing and physical controller and gameplay coverage still require testing.']] }]
+  },
+  {
     tome: true, version: '0.1.2', title: 'Folder setup and launch diagnostics',
     highlights: ['Choose where Tome is installed with Tome-Setup.exe', 'Tome-named logs and problem reports stay in the installation folder', 'Report emulator exits before gameplay and record launch diagnostics'],
     platforms: ['Windows preview; physical emulator validation still required.'],
