@@ -675,6 +675,7 @@ const shelfPos=()=>sel/Math.max(1,slots.length-1); // 0 at the first case, 1 at 
    ambient layer (#themeFx, styled per theme in CSS: aurora ribbons, synthwave grid, gallery spotlight). sh = the
    system's hue walked a little along the shelf, p = position along the shelf 0..1. */
 const THEMES={
+  tome:{name:"Tome",halo:()=>136,tint:()=>"radial-gradient(ellipse 80% 65% at 20% 10%,#405948,transparent 75%),radial-gradient(ellipse 75% 45% at 78% 80%,#293c32,transparent 75%),linear-gradient(155deg,#263b32,#101813)"},
   spectrum:{name:"Spectrum",halo:sh=>sh,
     tint:(sh,g)=>`radial-gradient(ellipse 75% 65% at 28% 22%,${hsl(sh,72,46,.62)},transparent 70%),radial-gradient(ellipse 60% 60% at 82% 72%,${hsl(sh+10,70,34,.5)},transparent 70%),radial-gradient(ellipse 40% 40% at 55% 55%,${hsl(g.hue,60,42,.14)},transparent 70%),linear-gradient(160deg,${hsl(sh,55,22)},${hsl(sh+4,50,7)})`},
   // Spectrum Classic: the original Spectrum, just the colour wash with no moving layer
@@ -715,10 +716,10 @@ function fxHold(){if(!fxOn&&!fxHold.on)return; /* (Handheld / Low: nothing moves
   if(!fxHold.on){fxHold.on=true;f.classList.add("hold");if(t.custom){$("bgA").classList.add("hold");$("bgB").classList.add("hold");customVideoRun()}}
   clearTimeout(fxHold.t);fxHold.t=setTimeout(()=>{fxHold.on=false;f.classList.remove("hold");$("bgA").classList.remove("hold");$("bgB").classList.remove("hold");customVideoRun()},1500)}
 const songHue=sh=>{try{const s=window.Sound&&Sound.theme==="melody"&&Sound.song();return s?s.hue:sh}catch{return sh}};
-const themeOf=()=>THEMES[themeId()]||THEMES.spectrum;let themeOverride=null;
+const themeOf=()=>THEMES[themeId()]||THEMES.tome;let themeOverride=null;
 /* (beta.14) a custom theme made for the evenings (Make a theme → When: Evenings) shows from 19:00 to 6:00; in the day the
    theme you had before it (ui.themeDay), or Spectrum. A preview (themeOverride) always shows the theme itself */
-const themeId=()=>{const t=themeOverride||(cfgInfo&&cfgInfo.config.ui.theme)||"spectrum";if(!THEMES[t])return THEME_ALIAS[t]||"spectrum";
+const themeId=()=>{const t=themeOverride||(cfgInfo&&cfgInfo.config.ui.theme)||"tome";if(!THEMES[t])return THEME_ALIAS[t]||"tome";
   const c=!themeOverride&&THEMES[t].custom;if(c&&c.when==="evening"&&!eveningNow()){const d=cfgInfo&&cfgInfo.config.ui.themeDay;return d&&THEMES[d]&&!(THEMES[d].custom&&THEMES[d].custom.when==="evening")?d:"spectrum"}return t};
 function eveningNow(){const n=performance.now();if(!(n-(eveningNow.at||0)<60e3)||eveningNow.v==null){eveningNow.at=n;const h=new Date().getHours();eveningNow.v=h>=19||h<6}return eveningNow.v}
 // the body's theme classes: theme-<id>, plus (custom themes) theme-custom, custom-blur and the floor glow
@@ -783,7 +784,7 @@ function bgOff(b){const was=b.classList.contains("on");b.classList.remove("on");
 function updateBg(){
   clearTimeout(bgTimer);
   bgTimer=setTimeout(()=>{
-    if(!cur())return; // no shelves (theme / background changed on an empty library)
+    if(!cur()||!curGame()){const a=$("bgA");a.querySelector(".tint").style.background=THEMES.tome.tint();a.classList.add("on");bgOff($("bgB"));return} // fresh library has a branded background
     const s=st(),g=curGame();if(!g)return;const a=$(bgFlip?"bgA":"bgB"),b=$(bgFlip?"bgB":"bgA");bgFlip=!bgFlip;
     a.querySelector(".tint").style.background=themeOf().tint(shelfHue(g),g,shelfPos());fxTheme();
     // 'art': real landscape background art (LaunchBox fanart / hero) fills the screen; a game with only a cover gets
@@ -796,6 +797,7 @@ function updateBg(){
       // fade in only once the picture is decoded, or the layer shows whatever it held two moves ago
       const show=()=>{if(curGame()===g){a.classList.add("on");bgOff(b)}};(im.decode?im.decode():Promise.resolve()).then(show,show);return}
     a.classList.remove("poster");
+    if(themeId()==="tome"){const im=a.querySelector("img");im.removeAttribute("src");a.classList.add("on");bgOff(b);return}
     // (Android: a game with no cover picture blurs the made-up cover from the worker's copy, never a fresh synchronous encode)
     const src=(g.art&&g.art.hero)||(ANDROID&&!(g.art&&g.art.front)?Covers.frontAsync(stOf(g),g):frontUrl(g));
     const blur=u=>tinyBlur(u,d=>{if(curGame()!==g)return;const im=a.querySelector("img");im.src=d||"";a.classList.add("on");bgOff(b)});
@@ -1375,7 +1377,7 @@ setTimeout(()=>leaveHint(),13000);
 // moves between the two buttons, the same as every other panel. Only shown on the shelf while nothing moves; a note that
 // has to wait tries again a little later. The notes themselves: renderer/whatsnew.js (built in), the release's own text
 // for a newer version (GitHub), shown as plain text only.
-const WN=()=>Array.isArray(window.BS_WHATSNEW)?window.BS_WHATSNEW:[];
+const WN=()=>Array.isArray(window.BS_WHATSNEW)?window.BS_WHATSNEW.filter(e=>ANDROID?!!e.android:e.tome===true):[];
 const appVer=()=>cfgInfo&&cfgInfo.version||"";
 /* (beta.14) a test build ("1.82.0-beta.14-test.4") has its release's notes; versions are put in order as main/updates.js does */
 const wnBase=v=>String(v||"").trim().replace(/^v/,"").replace(/[-.]test\.?\d+$/i,"");
@@ -2627,7 +2629,7 @@ function renderCustomize(){
    over them: A keeps one, B puts back what you had. Restart PC and Shut down are held to confirm. */
 const qm={open:false,r:1,sub:null,sr:0,sc:0,ac:0,rows:[],pv:null,outs:null};
 const ARTC={el:null,on:false,paused:false,stopping:false,done:0,total:0,t:0}; // (beta.10) the background box art run (artCardOn, under misc)
-const QM_THEMES=[["spectrum","Spectrum"],["classic","Classic"],["keys","Keys"],["arcade","Arcade"],["aurora","Aurora"],["midnight","Midnight"],["artwork","Artwork"],["blur","Blur"]];
+const QM_THEMES=[["tome","Tome"],["spectrum","Spectrum"],["classic","Classic"],["keys","Keys"],["arcade","Arcade"],["aurora","Aurora"],["midnight","Midnight"],["artwork","Artwork"],["blur","Blur"]];
 QM_THEMES.push(...XTHEMES.map(t=>[t.id,t.name])); // (the extra themes, after the original six)
 const QM_SOUNDS=[["aero","Aero"],["melody","Melody"],["musicbox","Music box"],["disc","Disc-era"],["handheld","Handheld"],["living","Living room"],["off","Off"]]; // (beta.11) Off: people didn't find the switch in Settings
 // (beta.14) your custom sounds (Settings → Sound → Custom sounds) join the list, before Off
@@ -4689,7 +4691,7 @@ function revealShelf(){
   // busy part of the launch over, then the shelf comes in. A short pause first lets the last of the loading settle.
   let fired=false;const fire=d=>{if(fired)return;fired=true;if(d&&d.frames)bootMark(`logo ${d.frames}f avg${d.avg}ms max${d.max}ms slow${d.slow}`);reveal()};
   setTimeout(()=>{
-    if(S&&S.ready){S.onDone=fire;S.worker.postMessage({play:true});setTimeout(()=>fire(null),2200)}
+    if(S&&S.ready&&!reduced()){S.onDone=fire;S.worker.postMessage({play:true});setTimeout(()=>fire(null),2200)}
     else fire(null)},Math.max(150,600-(performance.now()-SPLASH_T0)))}
 function holdForCovers(){
   coversShownOnce=true;app.classList.add("covers-wait");const t0=performance.now();

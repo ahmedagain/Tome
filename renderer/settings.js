@@ -32,7 +32,7 @@ const IC={
 };
 const svg=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${IC[k]||""}</svg>`;
 // the themes (same swatches as the classic page)
-const THEMES=[["spectrum","Spectrum","linear-gradient(120deg,#3b2fb8,#1f7ad6 30%,#d8202f 55%,#1a8f2a 80%,#5a2bd0)"],
+const THEMES=[["tome","Tome","radial-gradient(ellipse 80% 65% at 20% 10%,#405948,transparent 75%),radial-gradient(ellipse 75% 45% at 78% 80%,#293c32,transparent 75%),linear-gradient(155deg,#263b32,#101813)"],["spectrum","Spectrum","linear-gradient(120deg,#3b2fb8,#1f7ad6 30%,#d8202f 55%,#1a8f2a 80%,#5a2bd0)"],
   ["classic","Spectrum Classic","linear-gradient(160deg,#3b2fb8,#5a2bd0 40%,#1b1450)"],
   ["keys","Keys","radial-gradient(circle,rgba(140,190,255,.95) 0 1.3px,transparent 1.8px) 0 55%/9px 7px,radial-gradient(ellipse 80% 40% at 50% 60%,rgba(80,120,255,.45),transparent 70%),linear-gradient(180deg,#05040f,#0a0a22 55%,#030309)"],
   ["arcade","Arcade","repeating-linear-gradient(0deg,rgba(0,0,0,.25) 0 1px,transparent 1px 3px),linear-gradient(180deg,transparent 62%,#ff3fc8 62.5%,rgba(255,63,200,.25) 66%,transparent 80%),radial-gradient(circle,#fff 0 1px,transparent 1.5px) 0 0/23px 17px,linear-gradient(180deg,#04020c,#1c0838 60%,#07021a)"],
@@ -205,7 +205,7 @@ function build(){
     C("Interface size","ui.uiScale",[[1,"Standard"],[1.15,"Large"],[1.3,"Extra large"]],1,"Bigger text and buttons for a TV across the room.",{more:"Large suits most 55\" and bigger TVs at 2–3 m. Extra large for very far seating.",live:()=>fit(),keys:"zoom text big small scale"}),
     // (1.78) no peek: the page stays put and takes on the theme's colour at once; the shelf behind switches once you stop on a
     // theme (stepping through them quickly used to fade the page out and in and cross-fade the shelf on every step)
-    {t:"theme",label:"Theme",info:"The colour and mood behind your shelves. This page takes on each theme's colour as you move through them; close Settings to see it on your shelf.",opts:()=>THEMES.map(t=>[t[0],t[1]]),...bindv("ui.theme","spectrum"),live:v=>{applyTint();clearTimeout(themeT);themeT=setTimeout(()=>shelf("setTheme",v),150)},keys:"spectrum classic keys arcade aurora midnight artwork blur picture wallpaper game art cube blue shift swirl oled forest crt vhs synthwave nebula abyss ember dusk prism hologram starfield stars rain rainy night cherry blossom sakura snow snowfall event horizon black hole glass lake northern lights neon city skyline cyberpunk deep sea ocean underwater jellyfish thunderstorm storm lightning clouds fireflies meadow desert dunes shooting star background colour color"},
+    {t:"theme",label:"Theme",info:"The colour and mood behind your shelves. This page takes on each theme's colour as you move through them; close Settings to see it on your shelf.",opts:()=>THEMES.map(t=>[t[0],t[1]]),...bindv("ui.theme","tome"),live:v=>{applyTint();clearTimeout(themeT);themeT=setTimeout(()=>shelf("setTheme",v),150)},keys:"spectrum classic keys arcade aurora midnight artwork blur picture wallpaper game art cube blue shift swirl oled forest crt vhs synthwave nebula abyss ember dusk prism hologram starfield stars rain rainy night cherry blossom sakura snow snowfall event horizon black hole glass lake northern lights neon city skyline cyberpunk deep sea ocean underwater jellyfish thunderstorm storm lightning clouds fireflies meadow desert dunes shooting star background colour color"},
     /* (beta.14) the moving themes keep moving while the shelf slides (app.js fxKeep); off, they pause until it stops.
        Not chosen yet: on for Windows, off on Android and Linux. Handheld / Low and Reduce motion still keep them still */
     T("Keep themes moving while you scroll","ui.themeKeepMoving",!!(window.bsPlatform&&bsPlatform.os==="windows"),"On: a moving theme (Nebula, Rainy Night, Event Horizon and the rest) keeps going while the shelf slides. Off: it pauses until you stop, which keeps scrolling smoothest on a slower PC. At the Handheld or Low performance level, or with Reduce motion, themes stay still anyway.",
@@ -1318,7 +1318,7 @@ async function reportOnline(){try{const r=await api.updateCheck(false);openLink(
 async function backup(){await save();try{const r=await api.backupSettings({keys:bkKeys});if(r&&r.ok)toast((bkKeys?"Saved with your keys (keep it private): ":"Saved: ")+String(r.file||"").split(/[\\/]/).pop());else if(r&&r.error)toast(r.error)}catch(e){toast(errMsg(e))}}
 async function restoreBackup(){await save();try{const r=await api.restoreSettings();if(r&&r.ok){const fresh=await api.getConfig();info=fresh;cfg=clone(fresh.config);pending=false;colRowsBy.clear();ADD.rows=null;clearTimeout(saveT);{const ci2=shelf("config");if(ci2&&typeof ci2==="object")ci2.config=clone(fresh.config)}listSig="";ensureCfg();build();needRescan=true;raChanged=true;applyTint();fit();document.body.classList.toggle("bss-reduce",rmOn());{const u=cfg.ui;applyUi({safeArea:u.safeArea,clock:u.clock,clock24:u.clock24,reduceMotion:u.reduceMotion,confirmButton:u.confirmButton,scrollSpeed:u.scrollSpeed,audioOut:u.audioOut,dimMinutes:u.dimMinutes,attractMinutes:u.attractMinutes});
       // the theme / background previews set an override on the shelf that outlives the config: point them at the restored values
-      shelf("setTheme",u.theme||"spectrum");shelf("setBackground",u.background||"blur");shelf("setButtons",u.buttons||"auto");shelf("setPerformance",u.performance||"auto")}toast(r.later?"Settings restored. Art Studio and manual picks come back the next time Tome starts":"Settings restored");bump()}else if(r&&r.error)toast(r.error)}catch(e){toast(errMsg(e))}}
+      shelf("setTheme",u.theme||"tome");shelf("setBackground",u.background||"blur");shelf("setButtons",u.buttons||"auto");shelf("setPerformance",u.performance||"auto")}toast(r.later?"Settings restored. Art Studio and manual picks come back the next time Tome starts":"Settings restored");bump()}else if(r&&r.error)toast(r.error)}catch(e){toast(errMsg(e))}}
 async function report(){await save();toast("Bundling the log…");try{const r=await api.reportProblem();toast(r&&r.ok?"Saved to your Desktop: "+String(r.file||"").split(/[\\/]/).pop():"Couldn't create it"+(r&&r.error?": "+r.error:""))}catch(e){toast(errMsg(e))}}
 async function clearHistory(){try{const r=await api.clearHistory();toast(r&&r.ok===false?"Couldn't clear it":"Play history cleared");needRescan=true}catch(e){toast(errMsg(e))}}
 async function customize(id){await close();const S=window.Shelf;
@@ -1465,14 +1465,14 @@ function addRows(){if(ADD.rows)return ADD.rows;const R=[],win=addWin();pnLook();
   return ADD.rows=R}
 // (beta.7) What's new: the newest version on GitHub (its own notes, as plain text, and its download page) when it's newer
 // than this one, then each built-in version (renderer/whatsnew.js), newest first: a row per change, more in the side card
-const wnList=()=>Array.isArray(window.BS_WHATSNEW)?window.BS_WHATSNEW:[];
+const wnList=()=>Array.isArray(window.BS_WHATSNEW)?window.BS_WHATSNEW.filter(e=>window.bsPlatform&&bsPlatform.os==="android"?!!e.android:e.tome===true):[];
 const wnFor=v=>{v=String(v||"").replace(/[-.]test\.?\d+$/i,"");return wnList().find(e=>window.bsPlatform&&bsPlatform.os==="android"?e.android===v:e.version===v)||null}; /* (beta.14: a test build has its release's notes) */
 function wnPlain(md){return String(md||"").split(/\r?\n/).map(l=>/^\s*[-*•]\s+(.+)$/.exec(l)).filter(Boolean).map(m=>m[1].replace(/\[([^\]]+)\]\([^)]*\)/g,"$1").replace(/\*\*|__|`/g,"").replace(/<[^>]*>/g,"").trim()).filter(Boolean)}
 let wnRowsKept=null,wnSig="";
 function wnRows(){updBtn();const sig=(upd&&upd.latest||"")+"|"+(info.version||"");if(wnRowsKept&&wnSig===sig)return wnRowsKept;wnSig=sig;const R=[],android=window.bsPlatform&&bsPlatform.os==="android";
   if(upd&&upd.newer&&upd.latest){R.push(H(`New: Tome ${upd.latest}`,{em:()=>"not installed yet"}));
     const items=wnPlain(upd.notes);items.slice(0,12).forEach(s=>R.push(infoRow(s.length>70?s.slice(0,67)+"…":s,"",{text:""},{info:s})));
-    R.push(A("Get Tome "+upd.latest,()=>updCan()||(updSt&&updSt.state&&updSt.state!=="idle"&&updSt.state!=="error")?updBtn():"Download",updCan()?"Update now downloads it and restarts into it. Your settings, games and data folder stay as they are.":"Opens its download page. Unzip it over this folder: your settings are kept.",checkUpdates,{ns:true}))}
+    R.push(A("Get Tome "+upd.latest,()=>updCan()||(updSt&&updSt.state&&updSt.state!=="idle"&&updSt.state!=="error")?updBtn():"Download",updCan()?"Update now downloads it and restarts into it. Your settings, games and data folder stay as they are.":"Opens the Tome release page. Close Tome and replace Tome.exe in its existing folder to retain your data.",checkUpdates,{ns:true}))}
   /* (beta.14) one row per version, newest first (yours marked "This version", a test build counting as its release); each
      opens a page of its own: its headline, then its changes under Everywhere, this platform, then the other platforms */
   const cur=info.version||"",curBase=cur.replace(/[-.]test\.?\d+$/i,""),os=window.bsPlatform&&bsPlatform.os||"windows",mine=android?/^android|\bandroid\b/i:os==="linux"?/^linux|\blinux\b/i:/^windows/i; /* (beta.14: a "Windows and Linux" heading is Linux's too) */
@@ -2727,11 +2727,11 @@ function ensureDom(){if(root)return;
     E.scroll.addEventListener("pointerup",end,{passive:true});E.scroll.addEventListener("pointercancel",end,{passive:true});
     E.scroll.addEventListener("click",e=>{if(eatClick&&performance.now()-eatClick<600){eatClick=0;e.stopPropagation();e.preventDefault()}},true)}
 }
-const TINT={spectrum:"#6a5cff",classic:"#7b4dff",keys:"#4f7dff",arcade:"#e04fd0",aurora:"#22c49a",midnight:"#4c5a8c",
+const TINT={tome:"#839b83",spectrum:"#6a5cff",classic:"#7b4dff",keys:"#4f7dff",arcade:"#e04fd0",aurora:"#22c49a",midnight:"#4c5a8c",
   artwork:"#6a5cff",blur:"#7b6cff",cube:"#5a4fd0",blueshift:"#2f6bff",swirl:"#e8662a",oled:"#4c5a8c",forest:"#2f9a62",crt:"#3d8fd6",vhs:"#c23d8a",synth:"#ff4fa8",
   starfield:"#6f8cff",rain:"#5f9cff",sakura:"#ff8fb1",snow:"#8fb8ff",eventhorizon:"#ff9a4a",glasslake:"#3fe0b0",
   neoncity:"#ff4fc3",deepsea:"#5fdcff",storm:"#8fa6d8",fireflies:"#d8f060",desertnight:"#f0c27a"}; /* (beta.14: the eleven new themes; Pocket and Walnut retired) */
-function applyTint(){if(!root)return;const id=gp("ui.theme")||"spectrum",c=(window.BS_CUSTOM_THEMES||[]).find(x=>x.id===id);root.style.setProperty("--tint",TINT[id]||(c&&/^#[0-9a-f]{6}$/i.test(c.accent||"")?c.accent:"")||TINT.spectrum)}
+function applyTint(){if(!root)return;const id=gp("ui.theme")||"tome",c=(window.BS_CUSTOM_THEMES||[]).find(x=>x.id===id);root.style.setProperty("--tint",TINT[id]||(c&&/^#[0-9a-f]{6}$/i.test(c.accent||"")?c.accent:"")||TINT.tome)}
 function fit(){if(!stage)return;const u=[1,1.15,1.3].includes(+gp("ui.uiScale"))?+gp("ui.uiScale"):1,safe=Math.max(.9,Math.min(1,(+gp("ui.safeArea")||100)/100));
   // (the handheld: a 6" screen at arm's length, so a quarter bigger again, but never narrower than a 1300-wide page)
   // (0.3.4: with no info column the page has room for bigger still: 1.45x, never narrower than a 1100-wide page)

@@ -677,7 +677,7 @@ body.theme-aurora .theme-fx{display:none}
   background:radial-gradient(ellipse at 50% 46%,#263b32 0%,#101813 72%);transition:opacity .6s ease,transform .8s cubic-bezier(.2,.8,.2,1)}
 html.no-splash #splash{display:none}
 #splash.out{opacity:0;transform:scale(1.035)}
-.sp-word{position:relative;font-family:'Mona Sans',var(--ui),sans-serif;font-weight:800;letter-spacing:.34em;padding-left:.34em;font-size:clamp(34px,4.2vw,70px);color:rgba(233,227,206,.84);}
+.sp-word{position:relative;font-family:'Lexend',system-ui,sans-serif;font-weight:800;letter-spacing:.34em;padding-left:.34em;font-size:clamp(34px,4.2vw,70px);color:rgba(233,227,206,.84);}
 .sp-word{will-change:transform,opacity}
 .sp-line{width:min(50px,4.5vw);height:2px;border-radius:2px;background:linear-gradient(90deg,transparent,rgba(174,204,171,.75),transparent)}
 /* ripple: the chosen case first, then outward to each side; the text and buttons last */
