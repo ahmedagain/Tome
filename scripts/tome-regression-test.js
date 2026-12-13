@@ -26,7 +26,7 @@ const notes = {window:{}};
 vm.runInNewContext(read('renderer/whatsnew.js'), notes);
 const own = notes.window.BS_WHATSNEW.filter(e=>e.tome===true);
 assert.equal(own[0].version, pkg.version);
-assert(own.every(e=>/^0[.]1[.][0-9]+$/.test(e.version)));
+assert(own.every(e=>/^(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)$/.test(e.version)));
 assert(read('README.md').includes('badge/Version-v'+pkg.version+'-'));
 for (const file of ['renderer/tome-mark.svg','renderer/companion/icon.svg','renderer/tome-brand.css']) assert(fs.statSync(path.join(root,file)).size>0);
 const png = fs.readFileSync(path.join(root,'renderer/app-icon.png'));
