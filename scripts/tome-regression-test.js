@@ -37,3 +37,12 @@ assert.match(read('renderer/index.html'), /src="tome-mark.svg"/);
 assert.match(read('renderer/splash-worker.js'), /const WORD = 'TOME'/);
 assert.match(read('renderer/tome-brand.css'), /prefers-reduced-motion:reduce/);
 console.log('Tome branding, configuration, version and release regression checks passed.');
+
+const consoleOnly = require('../main/console-library');
+const old = config.defaults(); old.steam.enabled = true; old.pc.epic = true; old.pc.custom = [{id:'old',title:'Old game',exe:'C:\\Games\\old.exe'}]; old.apps.stremio = {enabled:true,path:'old.exe'}; old.systems.gc.romDirs = ['D:\\GameCube'];
+const migrated = config.normalize(old); assert.equal(migrated.steam.enabled,false); assert.equal(migrated.pc.epic,false); assert.equal(migrated.apps.stremio.enabled,false); assert.equal(migrated.pc.custom.length,1); assert.deepEqual(migrated.systems.gc.romDirs,old.systems.gc.romDirs);
+const shelf = {id:'gc',kind:'console',games:[{id:'gc:game',kind:'rom',art:{front:'cover'}},{id:'custom-old',kind:'steam'}]};
+assert.deepEqual(consoleOnly.consoleLibrary([shelf,{id:'pc',kind:'steam',games:[]},{id:'media',kind:'apps',games:[]}]),[{...shelf,games:[shelf.games[0]]}]); assert.equal(shelf.games.length,2);
+for(const ch of ['launch:steam','launch:app','launch:pc','stremio:library','pc:status','playnite:plan','pccover:own']) assert(consoleOnly.disabledChannel(ch));
+for(const ch of ['launch:game','launch:emulator','games:emuIn','art:games','racore:get','library:scan']) assert(!consoleOnly.disabledChannel(ch));
+console.log('Console-only migration, cached library and IPC boundary checks passed.');

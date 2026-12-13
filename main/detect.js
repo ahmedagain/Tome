@@ -118,9 +118,7 @@ async function detectAll() {
   for (const s of CONSOLES) {
     systems[s.id] = { emulator: findExe(s.emulatorFolders, s.exeNames, index), romDirs: findRomDirs(s) };
   }
-  const apps = {};
-  for (const a of APPS) apps[a.id] = { path: findExe(a.folders, a.exeNames, index) };
-  return { systems, apps, steam: { path: await findSteam() }, appRoot: appRoot() };
+  return { systems, apps: {}, steam: { path: '' }, appRoot: appRoot() };
 }
 
 // one console's emulator and games folders (a console added in an update, found once as setup would have)

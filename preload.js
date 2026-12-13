@@ -8,8 +8,8 @@ contextBridge.exposeInMainWorld('boxshelf', {
   // (Linux / Steam Deck: no in-game Home menu, Windows emulator-settings fixes, Dolphin IPL setup, RetroArch auto-config or
   // taskbar switch there yet. beta.12: power (systemctl) and start at login (an autostart .desktop file) are on)
   platform: process.platform === 'linux'
-    ? { os: 'linux', caps: { steam: true, power: true, homeMenu: false, emuSettings: false, autostart: true, displays: true, folders: true, companionServer: true, winMode: false, dolphinIpl: false, raAutoConfig: false } }
-    : { os: 'windows', caps: { steam: true, power: true, homeMenu: true, emuSettings: true, autostart: true, displays: true, folders: true, companionServer: true, winMode: true, dolphinIpl: true, raAutoConfig: true } },
+    ? { os: 'linux', caps: { steam: false, power: true, homeMenu: false, emuSettings: false, autostart: true, displays: true, folders: true, companionServer: true, winMode: false, dolphinIpl: false, raAutoConfig: false } }
+    : { os: 'windows', caps: { steam: false, power: true, homeMenu: true, emuSettings: true, autostart: true, displays: true, folders: true, companionServer: true, winMode: true, dolphinIpl: true, raAutoConfig: true } },
   getConfig: () => call('config:get'),
   openExternal: url => call('app:openExternal', { url }),
   qrCode: text => call('app:qr', { text }), // (beta.14) a QR (an SVG) for an https address: Settings › IGDB's developer console
@@ -52,29 +52,15 @@ contextBridge.exposeInMainWorld('boxshelf', {
   sw2AddBuild: exe => call('sw2:addBuild', { exe }), // (beta.11) "+ Add another emulator" in that list
   onLaunchStatus: cb => ipcRenderer.on('launch:status', (_e, t) => cb(t)),
   launchEmulator: systemId => call('launch:emulator', { systemId }),
-  launchApp: (appId, link) => call('launch:app', { appId, link }),
-  stremioLibrary: () => call('stremio:library'),
-  stremioPoster: (id, url) => call('stremio:poster', { id, url }),
-  stremioDetails: (type, id) => call('stremio:details', { type, id }),
   tvScan: () => call('tv:scan'), tvList: () => call('tv:list'), tvAdFor: (systemId, file) => call('tv:adFor', { systemId, file }), tvLocal: ad => call('tv:local', { ad }),
   onTvFound: cb => ipcRenderer.on('tv:found', (e, x) => cb(x)),
-  launchSteam: appid => call('launch:steam', { appid }),
-  launchPc: id => call('launch:pc', { id }), // (beta.4) Epic, Quiver and hand-added games, by id
-  findQuiver: () => call('pc:findQuiver'),
-  pcStatus: () => call('pc:status'),
   // (beta.5) a PC game's cover picker
-  pcCoverOptions: (id, term) => call('pccover:options', { id, term }),
-  pcCoverUse: (id, key) => call('pccover:use', { id, key }),
-  steamExit: () => call('steam:exit'), // (beta.12) closes Steam (it lets go of a controller it took over)
   rocketFind: () => call('rocket:find'), // (beta.12, Windows) RocketLauncher
   rocketSystems: exe => call('rocket:systems', { exe }),
   // (beta.12) RomM
   rommStatus: () => call('romm:status'), rommPairStart: () => call('romm:pairStart'), rommPairPoll: () => call('romm:pairPoll'),
   rommPairCancel: () => call('romm:pairCancel'), rommPairCode: code => call('romm:pairCode', { code }), rommTest: () => call('romm:test'),
   rommSync: () => call('romm:sync'), rommForget: () => call('romm:forget'), rommCancel: () => call('romm:cancel'),
-  pcCoverOwn: id => call('pccover:own', { id }),
-  pcCoverReset: id => call('pccover:reset', { id }),
-  pcCoverMissing: () => call('pccover:missing'), // (beta.9) custom games with no cover chosen yet
   renameGame: o => call('game:rename', o), // (beta.5) { systemId, file } or { id }, and title ('' = back to the file's name)
   themes: () => call('themes:list'),
   setTheme: (systemId, kind, file) => call('themes:set', { systemId, kind, file }),
@@ -170,13 +156,12 @@ contextBridge.exposeInMainWorld('boxshelf', {
   openTrailer: url => call('trailer:open', { url }),
   // (beta.7) video previews
   // (beta.7) Add games
-  scanGameFolder: (root) => call('games:scanFolder', { root }), gameTitles: (exes) => call('games:titleFor', { exes }), gameCovers: (items) => call('games:covers', { items }),
-  playniteFind: (dir) => call('playnite:find', { dir }), emulatorIn: (dir, systemId) => call('games:emuIn', { dir, systemId }), playnitePlan: (dir) => call('playnite:plan', { dir }),
+  emulatorIn: (dir, systemId) => call('games:emuIn', { dir, systemId }),
   moreShots: (o) => call('shots:more', o || {}), // (beta.14) Details: more screenshots for a console game with fewer than 6 (main/moreshots.js)
   moreInfo: (o) => call('info:more', o || {}), // (beta.14) Details: IGDB's info for a console game whose LaunchBox info has gaps (main/igdb.js; only with IGDB keys)
   previewFind: (o) => call('preview:find', o || {}), previewWarm: (list) => call('preview:warm', Array.isArray(list) ? list : []),previewYt: (id, rect, muted) => call('preview:yt', { id, rect, muted }), previewYtMove: (rect, show) => call('preview:ytMove', { rect, show }),
   trailerChoices: (o) => call('trailer:choices', o || {}), trailerSet: (o) => call('trailer:set', o || {}), /* (beta.14) Details → Change trailer */
-  previewYtStop: () => call('preview:ytStop'),previewClipAudio: url => call('preview:clipAudio', { url: String(url || '') }), /* (beta.12) a clip's sound for Details' box */ previewCount: () => call('preview:count'), previewClearSteam: () => call('preview:clearSteam'),
+  previewYtStop: () => call('preview:ytStop'),previewClipAudio: url => call('preview:clipAudio', { url: String(url || '') }), /* (beta.12) a clip's sound for Details' box */ previewCount: () => call('preview:count'),
   onPreviewYt: (fn) => { const h = (_e, d) => fn(d); ipcRenderer.on('preview:yt', h); return () => ipcRenderer.removeListener('preview:yt', h); },
   // (beta.8) console trailers: a clip became ready; the helper's status, download and progress; clearing the clips
   onPreviewClip: (fn) => { const h = (_e, d) => fn(d); ipcRenderer.on('preview:clip', h); return () => ipcRenderer.removeListener('preview:clip', h); },

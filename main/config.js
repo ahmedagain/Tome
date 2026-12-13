@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const { CONSOLES, APPS } = require('./systems');
+const { disableLegacySources } = require('./console-library');
 
 let FILE = null, log = () => {};
 function init(userDataDir, logger) { FILE = path.join(userDataDir, 'config.json'); if (logger) log = logger; }
@@ -24,14 +25,14 @@ function defaults() {
     };
   }
   const apps = {};
-  for (const a of APPS) apps[a.id] = { enabled: true, path: '' };
+  for (const a of APPS) apps[a.id] = { enabled: false, path: '' };
   return {
     setupDone: false,
     systems,
-    steam: { enabled: true, path: '', hideTools: true },
+    steam: { enabled: false, path: '', hideTools: true },
     // (beta.4) PC games beyond Steam (main/pcgames.js): Epic's installs on the PC shelf; Quiver Launcher's apps and games
     // added by hand ({ id, title, exe, args }) on the Custom shelf. quiverPath: a portable Quiver's folder, chosen or found
-    pc: { epic: true, quiver: true, quiverPath: '', custom: [], gog: true, ubisoft: true, ea: true, xbox: true },
+    pc: { epic: false, quiver: false, quiverPath: '', custom: [], gog: false, ubisoft: false, ea: false, xbox: false },
     games: {}, // per-game choices keyed by game id ("<console>:<file>"): { emulator } = this game runs in its own emulator build
     emuSeen: [], // emulator builds used before (newest first): offered for a game a build was made for
     // (beta.7) Set up for me (main/emusetup.js): auto = the first run sets up emulators that look new; graphics = the preset
@@ -283,7 +284,7 @@ function sanitize(cfg) {
   { const seen = new Set(), out = []; for (const v of Array.isArray(ui.hidden) ? ui.hidden : []) { if (typeof v !== 'string' && typeof v !== 'number') continue; const s = String(v).slice(0, 2048); if (!s || seen.has(s)) continue; seen.add(s); out.push(s); if (out.length >= 5000) break; } ui.hidden = out; }
   if (isObj(cfg.steam) && typeof cfg.steam.hideTools !== 'boolean') cfg.steam.hideTools = true;
   cfg.art = sanitizeArt(cfg.art, ui);
-  return cfg;
+  return disableLegacySources(cfg);
 }
 
 // ---------- Art Studio (shared with main/artstudio.js) ----------

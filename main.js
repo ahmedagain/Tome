@@ -7,6 +7,7 @@ const fs = require('fs');
 const path = require('path');
 
 const paths = require('./main/paths');
+const { consoleLibrary, disabledChannel } = require('./main/console-library');
 const stremio = require('./main/stremio');
 const commercials = require('./main/commercials');
 // Portable: the app's own folder holds Dolphin\, Eden\, PPSPP\, ROMS\ and themes\.
@@ -266,7 +267,6 @@ function computeRoots() {
   roots.push(path.join(app.getPath('userData'), 'more-shots')); // (beta.14) Details' extra screenshots (main/moreshots.js)
   if (artstudio.cacheDir()) roots.push(artstudio.cacheDir()); // Art Studio's downloaded candidates (the picker's thumbnails)
   if (manualstudio.cacheDir()) roots.push(manualstudio.cacheDir()); // Manual Studio's first-page previews and PDFs (also read by the PDF helper by address)
-  if (cfg.steam.path) roots.push(path.join(steamMain || steamRoot(cfg.steam.path) || cfg.steam.path, 'appcache', 'librarycache'), path.join(app.getPath('userData'), 'steam-art')); // Steam's art cache only, not its config files
   roots.push(path.join(app.getPath('userData'), 'steam-art'), path.join(app.getPath('userData'), 'pc-covers'), path.join(app.getPath('userData'), 'pc-cover-cache')); // (beta.5) Epic games' Steam art (even without Steam), chosen PC covers and the cover picker's thumbnails
   return roots.filter(Boolean).map(r => { r = path.resolve(r).toLowerCase(); return r.endsWith(path.sep) ? r : r + path.sep; });
 }
@@ -740,45 +740,6 @@ async function buildLibrary() {
     if (games.length && arcadenames.SYSTEMS.has(def.id) && !arcadenames.ready()) arcadenames.fetchNames().then(ok => { if (ok && alive()) win.webContents.send('library:changed', { arcade: 1 }); });
     shelves.push({ id: def.id, kind: 'console', name: def.name, emulatorName: def.emulatorName, hasEmulator: !!sc.emulator && paths.isFile(emuPath(sc.emulator)) /* (1.82) an uninstalled one gets no Open tile */, emulator: sc.emulator, emulatorIcon: fileUrl(await iconQuick(sc.emulator)), gameArgs: sc.gameArgs, bootOnLaunch: sc.bootOnLaunch !== false, useIpl: def.id === 'gc' && !!sc.useIpl, insertAnim: sc.insertAnim !== false, games });
   }
-  let pcShelf = [];
-  // (beta.10) Steam was only looked for in the first-run setup: one installed later, moved, or not found then never showed.
-  // While Steam is on and its folder is unset or wrong, look again (once per session) and keep what's found
-  // (beta.14) the Steam folder set is on a drive that doesn't answer: Steam is left out of this refresh rather than freezing the app (#34)
-  const steamUp = !cfg.steam.enabled || !cfg.steam.path || await steamAnswers(cfg.steam.path, log);
-  if (steamUp && cfg.steam.enabled && !steamRoot(cfg.steam.path) && !steamLooked) { steamLooked = true;
-    try { const p = await findSteam(); if (p && steamRoot(p)) { steamAuto = p; cfg = persistCfg(config.normalize({ ...cfg, steam: { ...cfg.steam, path: p } })); log('Steam: found it, set as the Steam folder'); } else log('Steam: not found (not in the registry or the usual folders); choose its folder in Settings → PC games'); } catch (e) { log('Steam: looking for it failed', e.message); } }
-  // (beta.10) the folder set is a library on another drive, not Steam's own: Steam's own folder is looked for once a
-  // session too, so every drive's library, playtimes and covers come along
-  const steamGiven = steamUp && cfg.steam.enabled && steamRoot(cfg.steam.path);
-  if (steamGiven && !isMainSteam(steamGiven) && steamMain === undefined) { steamMain = null; try { const p = await findSteam(); if (p && steamRoot(p) && isMainSteam(steamRoot(p))) { steamMain = p; log('Steam: the folder set is a library; using Steam\'s own folder for the list of libraries'); } } catch {} }
-  if (steamUp && cfg.steam.enabled && cfg.steam.path) {
-    // Steam's own cached art first, then anything Boxshelf fetched from the Steam store for games Steam has no cover for
-    pcShelf = (await scanSteamSafe(cfg.steam.path, { hideTools: cfg.steam.hideTools !== false, log, mainPath: steamMain || '' })).map(g => { const l = steamart.local(g.appid); return { ...g, ...(ownTitle(g.id) ? { title: ownTitle(g.id), fileTitle: g.title } : {}), info: steamart.gameInfo(g.appid), art: { front: fileUrl(pccovers.cover(g.id) || g.art.front || l.front), hero: fileUrl(g.art.hero || l.hero) } }; }); // (beta.5: a cover chosen in the picker wins)
-  }
-  // (beta.4) Epic's installs join the PC shelf; Quiver Launcher's apps and games added by hand get the Custom shelf. They
-  // are PC games with a source (kind 'steam' keeps every shelf feature); covers come from the Steam app their title
-  // matched (pcgames.matchSteam, never an appid the screen could launch: Play goes through launch:pc by id)
-  const pc = cfg.pc || {}, epic = [], mine = [];
-  if (pc.epic !== false) try { epic.push(...pcgames.epicGames()); } catch (e) { log('Epic library', e.message); }
-  // (beta.7) GOG Galaxy, Ubisoft Connect, the EA app and Xbox / Game Pass join the PC shelf too, like Epic (store games)
-  try { epic.push(...await pcgames.storeGames(pc)); } catch (e) { log('PC stores', e.message); }
-  if (pc.quiver !== false) try { mine.push(...pcgames.quiverGames(pc.quiverPath)); } catch (e) { log('Quiver library', e.message); }
-  try { mine.push(...pcgames.customGames(pc.custom)); } catch (e) { log('Custom games', e.message); }
-  for (const g of [...epic, ...mine]) { const t = ownTitle(g.id); if (t) { g.fileTitle = g.title; g.title = t; } } // (beta.5: renamed in Details)
-  pcgames.remember([...epic, ...mine]);
-  // (Steam art by title only for Epic's store games: a recomp or a program added by hand often shares its name with an
-  // unrelated Steam game, "Quarantine" got a puzzle game's cover; they keep the made-up case)
-  const pcGame = g => { const sid = STORE_SRC.has(g.source) ? pcgames.steamIdOf(g.title) : null, l = sid ? steamart.local(sid) : {};
-    return { kind: 'steam', source: g.source, id: g.id, title: g.title, ...(sid ? { info: steamart.gameInfo(sid) } : {}), art: { front: fileUrl(pccovers.cover(g.id) || l.front), hero: fileUrl(l.hero), icon: g.icon || undefined } }; };
-  // (beta.10) a game added by hand can be moved to the PC shelf (Settings → Custom games → the game → Shelf); (beta.14) or
-  // to any console's shelf (one is made for it if that console has none); an id that isn't a console stays on Custom
-  const { toPc, onCustom } = pcgames.placeCustom(shelves, mine, CONSOLES, pcGame);
-  if (epic.length || toPc.length) pcShelf = pcShelf.concat([...epic, ...toPc].map(pcGame)).sort((a, b) => String(a.title).localeCompare(String(b.title), undefined, { sensitivity: 'base' }));
-  if (pcShelf.length) shelves.push({ id: 'pc', kind: 'steam', name: 'PC', games: pcShelf });
-  if (onCustom.length) shelves.push({ id: 'custom', kind: 'steam', name: 'Custom', games: onCustom.map(pcGame).sort((a, b) => String(a.title).localeCompare(String(b.title), undefined, { sensitivity: 'base' })) });
-  const apps = [];
-  for (const a of APPS) { const c = cfg.apps[a.id]; if (!c || !c.enabled || !c.path) continue; apps.push({ kind: 'app', id: 'app-' + a.id, appId: a.id, title: a.name, path: c.path, art: { icon: fileUrl(await iconQuick(c.path)) } }); }
-  if (apps.length) shelves.push({ id: 'media', kind: 'apps', name: 'Media', games: apps });
   covers.flushInfoCache();
   return shelves;
 }
@@ -980,6 +941,7 @@ app.on('will-quit', () => { try { config.flush(); } catch {} }); // (beta.9: set
 app.on('before-quit', () => { if (tbHidden) { tbHidden = false; padwatch.stop(); padwatch.taskbarSync(true); try { fs.unlinkSync(tbMark()); } catch {} log('Taskbar back (Tome quitting)'); } /* (beta.6) */ clearTimeout(scaleT); historyEnd(); companion.stop().catch(() => {}); /* the phone companion's server and its connections */ padwatch.stop(); wiimote.stop(); homemenu.end(); modelfind.stop(); clearQuitCover(); clearTimeout(focusOnlyT); if (coverTimer) { clearInterval(coverTimer.keep); clearTimeout(coverTimer); coverTimer = null; }
   romWatchers.forEach(w => { try { w.close(); } catch {} }); romWatchers = []; clearTimeout(romWatchT); clearTimeout(iconLateT); Object.values(retestT).forEach(clearTimeout); if (moving) clearTimeout(moving.t); });
 function handle(name, fn) {
+  if (disabledChannel(name)) return; // Removed PC and streaming integration; not callable over IPC.
   ipcMain.handle(name, async (e, ...args) => {
     markCall(name);
     try { return { ok: true, data: await fn(...args) }; }
@@ -990,7 +952,7 @@ function handle(name, fn) {
 // pressed (the page itself may not read the clipboard). Never logged.
 handle('clipboard:text', () => { const { clipboard } = require('electron'); return String(clipboard.readText() || '').split(/\r?\n/)[0].trim().slice(0, 512); });
 
-handle('config:get', () => ({ config: cfg, consoles: CONSOLES, apps: APPS, appRoot: paths.appRoot(), version: app.getVersion(), hasInfo: covers.hasInfo(), settingsBlocked: config.blocked() }));
+handle('config:get', () => ({ config: cfg, consoles: CONSOLES, apps: [], appRoot: paths.appRoot(), version: app.getVersion(), hasInfo: covers.hasInfo(), settingsBlocked: config.blocked() }));
 // (1.82) Settings → About: the newest beta (force: ask GitHub now, not the answer from this start) and the page's links
 handle('app:updateCheck', ({ force } = {}) => updates.check(app.getVersion(), !!force).then(r => ({ ...r, links: updates.LINKS })));
 updateflow.init({ app, handle, log, updates, version: app.getVersion(), appRoot: () => paths.appRoot(), getCfg: () => cfg, isGameRunning: () => launcher.isRunning(), flushConfig: () => config.flush(), send: (ch, x) => { if (alive()) win.webContents.send(ch, x); },
@@ -1035,14 +997,14 @@ const libCacheFile = () => path.join(app.getPath('userData'), 'library-cache.jso
 // temp (own name per write: two scans can finish together) + rename: a crash mid-write never leaves a cut-off file behind
 let atomicN = 0;
 async function writeAtomic(file, data) { const tmp = `${file}.${process.pid}-${++atomicN}.tmp`; try { await fs.promises.writeFile(tmp, data); await fs.promises.rename(tmp, file); } catch (e) { fs.promises.unlink(tmp).catch(() => {}); throw e; } }
-handle('library:cached', async () => { try { return JSON.parse(await fs.promises.readFile(libCacheFile(), 'utf8')); } catch { return null; } }); // (perf: the ~1 MB file read off the main thread)
+handle('library:cached', async () => { try { return consoleLibrary(JSON.parse(await fs.promises.readFile(libCacheFile(), 'utf8'))); } catch { return null; } }); // (perf: the ~1 MB file read off the main thread)
 // two scans asked for at once (startup + a background job finishing) share one
 // …unless the settings changed after it started (that scan read the old ones): then a fresh one runs after it
 // (compared by the settings a scan reads, not the object: an unrelated save such as the volume replaces cfg too)
 // (beta.14) …or a picture was put in place after it started reading the folders (libGen, artBump): then too. One that hasn't
 // started yet (waiting for the one before it) will see the picture, so it's shared
 let scanning = null, scanCfg = null, scanGen = -1, scanWaits = false, lastLib = null; // lastLib: the shelves of the last scan (Art Studio's game counts)
-const scanSig = () => { try { return JSON.stringify([cfg.systems, cfg.steam, cfg.apps, cfg.ui && cfg.ui.artLibrary, cfg.pc /* (beta.14: a custom game moved to another shelf) */]); } catch { return String(Math.random()); } };
+const scanSig = () => { try { return JSON.stringify([cfg.systems, cfg.ui && cfg.ui.artLibrary]); } catch { return String(Math.random()); } };
 const scanOnce = () => {
   if (scanning && scanCfg === scanSig() && (scanWaits || scanGen === libGen)) return scanning;
   const prev = scanning || Promise.resolve();
@@ -1054,7 +1016,7 @@ handle('library:scan', async (arg) => { const lib = await scanOnce(), json = JSO
   // ifChanged: the shelf already shows last session's library; when nothing changed, say so instead of sending the
   // whole library (about a megabyte) back for the screen to unpack and compare, which stalled the shelf as it appeared
   let same = false; if (arg && arg.ifChanged) { try { same = (await fs.promises.readFile(libCacheFile(), 'utf8')) === json; } catch {} }
-  if (!same) writeAtomic(libCacheFile(), json).catch(() => {}); setTimeout(() => autoCovers(lib), 1500); setTimeout(() => steamFill(lib), 2500); setTimeout(() => wiiuManuals(lib), 3500); setTimeout(() => autoManuals(lib), 6000); setTimeout(() => moreShotsBg(lib), 12000); return same ? { unchanged: true } : lib; });
+  if (!same) writeAtomic(libCacheFile(), json).catch(() => {}); setTimeout(() => autoCovers(lib), 1500); setTimeout(() => wiiuManuals(lib), 3500); setTimeout(() => autoManuals(lib), 6000); setTimeout(() => moreShotsBg(lib), 12000); return same ? { unchanged: true } : lib; });
 // Wii U e-manuals: turn each game's built-in manual into reader pages (once per game, in a hidden window)
 let wiiuBusy = false;
 async function wiiuManuals(lib) {
@@ -3144,7 +3106,7 @@ function companionInput(m) {
 }
 function initCompanion() {
   companion.init({ log, dataDir: app.getPath('userData'), webDir: path.join(__dirname, 'renderer', 'companion'), fontDir: path.join(__dirname, 'renderer', 'fonts'), version: app.getVersion(),
-    library: () => { if (lastLib) return lastLib; try { return lastLib = JSON.parse(fs.readFileSync(libCacheFile(), 'utf8')); } catch { return []; } }, // the shelves as last scanned
+    library: () => { if (lastLib) return lastLib; try { return lastLib = consoleLibrary(JSON.parse(fs.readFileSync(libCacheFile(), 'utf8'))); } catch { return []; } }, // the shelves as last scanned
     hidden: () => (Array.isArray(cfg.ui.hidden) ? cfg.ui.hidden : []), glyphs: () => ({ style: shelfGlyphs, swap: shelfSwap }), homeMenu: () => cfg.ui.homeMenu,
     running: () => (launching || launcher.isRunning() ? { id: histOpen && histOpen.id, kind: runKind } : null),
     // Play goes through the shelf's own launch (boot video / slide, history, Home menu), as pressing A on that box would
@@ -3196,10 +3158,8 @@ function startUp() {
         const { Readable, Transform } = require('stream');
         await require('stream/promises').pipeline(Readable.fromWeb(r.body), new Transform({ transform(c, e, cb) { clearTimeout(idle); idle = setTimeout(() => ac.abort(), 60000); n += c.length; cb(n > max ? new Error('too big') : null, c); } }), fs.createWriteStream(dest));
         return n; } finally { clearTimeout(idle); clearTimeout(all); } } });
-  stremio.init({ log, fanartKey: () => (cfg && cfg.keys && cfg.keys.fanart) || '', artDir: path.join(app.getPath('userData'), 'stremio-art'), fetchBuf: async url => { const r = await net.fetch(url, { signal: AbortSignal.timeout(30000) }); /* (beta.10: a stalled answer gives up) */ if (r.status === 404) return null; if (!r.ok) throw new Error('HTTP ' + r.status); return Buffer.from(await r.arrayBuffer()); } }); // null = really not there; other failures throw, so nothing "missing" is cached for them
   icons.init(app.getPath('userData'), log);
   x360.init(app.getPath('userData'), log); scanSetLog(log); // (beta.10: games folders that can't be read go in the log)
-  steamart.init(app.getPath('userData'), log); pcgames.init(app.getPath('userData'), log); pccovers.init({ dataDir: app.getPath('userData'), log, fileUrl, fetchImage, steamgrid: require('./main/steamgrid'), steamCover: id => steamart.local(id).front, match: covers.sgMatch, steamSearch: (t, exact) => pcgames.steamSearch(t, exact) });
   wiiumanual.init(app.getPath('userData'), log);
   ra.init(app.getPath('userData'), log); ra.setCredentials(cfg.ra && cfg.ra.enabled !== false ? cfg.ra.user : '', cfg.ra && cfg.ra.key);
   manuals.init(log); archive.init(log); manuals.setStore(path.join(app.getPath('userData'), 'manual-auto.json')); manuals.setRejectStore(path.join(app.getPath('userData'), 'manual-rejects.json'));

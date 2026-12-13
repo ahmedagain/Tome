@@ -113,8 +113,7 @@ async function detectNow(applyEmpty){
     for(const[id,d]of Object.entries(det.systems)){const c=cfg.systems[id];if(!c)continue;const had=!!(c.emulator||c.romDirs.length);if(!c.emulator&&d.emulator)c.emulator=d.emulator;if(!c.romDirs.length&&d.romDirs.length)c.romDirs=[...d.romDirs];
       if(winWizard()&&pickDone&&!had&&pickFound(c))c.enabled=true} // (the Windows wizard's Search again: a console found now comes ticked)
     if(winWizard())pickMain=null; // found ones move up top
-    if(!cfg.steam.path&&det.steam.path)cfg.steam.path=det.steam.path;
-    for(const[id,a]of Object.entries(det.apps))if(cfg.apps[id]&&!cfg.apps[id].path&&a.path)cfg.apps[id].path=a.path;
+
     changed();
   }
   render();
@@ -280,7 +279,7 @@ function toggle(label,checked,onchange,id){
 function welcome(b){
   if(winWizard()&&bringPage(b))return; /* (beta.14) another Tome's setup on this PC: offered first */
   if(onAndroid())head(b,"Welcome","Let's connect your emulators and games","Tome looks for the emulator apps on this device and the game folders you've already let it see. Next you'll see the consoles it found first; every other console is one tap away under More consoles.");
-  else head(b,"Welcome to Tome","Let's find your games","Tome looks for your emulators, games, Steam library and streaming apps. Next you pick which consoles you play, and it's ready in a minute.");
+  else head(b,"Welcome to Tome","Let's find your games","Tome looks for your console emulators and games. Next you pick which consoles you play, and it's ready in a minute.");
   if(winWizard())return welcomeWin(b);
   if(onAndroid()){const root=info.appRoot;b.append(el("div",{class:"field"},el("div",{class:"lbl"},"Tome folder"),el("div",{class:"d-cmd",text:root})))}
   b.append(el("div",{class:"d-actions"},
@@ -410,8 +409,7 @@ let wzPn,wzRl,wzPnOn=false,emuAutoRan=false,pickDone=false,pickMain=null,pickMor
 function pickInit(){
   if(!winWizard()||pickDone||(info.config&&info.config.setupDone))return;pickDone=true; // (Android's wizard has its own Consoles page)
   for(const c of info.consoles){const sc=cfg.systems[c.id];if(sc)sc.enabled=pickFound(sc)} // (beta.7) RetroArch alone ticks nothing: it runs 22 consoles
-  cfg.steam.enabled=!!cfg.steam.path;
-  for(const a of info.apps||[])if(cfg.apps[a.id])cfg.apps[a.id].enabled=!!cfg.apps[a.id].path;
+
   changed();
 }
 // (beta.7) found = its games, or an emulator of its own. RetroArch alone runs every retro console, so it doesn't make one
@@ -437,8 +435,8 @@ function pickCard(x,big){
 }
 // (beta.7) the folded "More consoles" list: small tick chips grouped by maker, so 30-odd consoles stay a tidy page
 const PICK_FAMILIES=[["Nintendo",["nes","snes","n64","gc","wii","wiiu","sw","sw2","gb","gbc","gba","nds","n3ds"]],["PlayStation",["psx","ps2","ps3","ps4","ps5","psp"]],
-  ["Sega",["mastersystem","megadrive","segacd","sega32x","saturn","dreamcast","gamegear"]],["Retro & arcade",[]],["Xbox, PC & apps",["xbox","x360","steam"]]];
-function pickFamily(id){if(/^app:/.test(id))return "Xbox, PC & apps";for(const[f,ids]of PICK_FAMILIES)if(ids.includes(id))return f;return "Retro & arcade"}
+  ["Sega",["mastersystem","megadrive","segacd","sega32x","saturn","dreamcast","gamegear"]],["Retro & arcade",[]],["Xbox",["xbox","x360"]]];
+function pickFamily(id){if(/^app:/.test(id))return "Xbox";for(const[f,ids]of PICK_FAMILIES)if(ids.includes(id))return f;return "Retro & arcade"}
 function pickChip(x){const on=x.on();
   return el("button",{type:"button",class:"wz2-chip"+(on?" on":""),role:"checkbox","aria-checked":String(on),"data-pick":x.id,title:x.status(),onclick:()=>{x.set(!x.on());changed();render()}},
     el("span",{class:"wz2-tick","aria-hidden":"true"}),x.name)}
@@ -483,8 +481,7 @@ function pickInfo(key){
 function fixNeeds(){
   const out=[];
   for(const c of info.consoles){const sc=cfg.systems[c.id];if(sc&&sc.enabled!==false&&!(sc.emulator&&sc.romDirs.length))out.push({kind:"con",def:c,sc})}
-  if(cfg.steam.enabled&&!cfg.steam.path)out.push({kind:"steam"});
-  for(const a of info.apps||[]){const c=cfg.apps[a.id];if(c&&c.enabled&&!c.path)out.push({kind:"app",def:a,c})}
+
   return out;
 }
 function fixRow(label,state,ok,...ctl){return el("div",{class:"wz2-row"},el("div",{class:"wz2-rl"},el("b",{text:label}),el("span",{class:"wz2-st"+(ok?" ok":""),text:state})),el("div",{class:"wz2-rr"},...ctl))}
