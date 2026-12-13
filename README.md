@@ -199,9 +199,7 @@ To build a portable Windows executable:
 
     npm run dist
 
-Build output is located in the `dist` directory.
-
-Development builds may retain legacy filenames until branding is complete.
+The Windows build produces `dist/Tome.exe`. The first release is an unsigned preview; test the executable before relying on it. The built-in update installer is disabled for this initial series; releases can be downloaded manually.
 
 For detailed configuration, controls, privacy information
 and inherited functionality, see the

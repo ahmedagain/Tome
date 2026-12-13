@@ -2292,8 +2292,8 @@ handle('autostart:set', async ({ enabled }) => {
   if (app.isPackaged) { try { fs.unlinkSync(STARTUP_LNK()); } catch {} app.setLoginItemSettings({ openAtLogin: !!enabled, ...loginItem() }); return { enabled: !!enabled, how: 'exe' }; }
   const lnk = STARTUP_LNK();
   if (!enabled) { try { fs.unlinkSync(lnk); } catch {} return { enabled: false, how: 'shortcut' }; }
-  const bat = path.join(paths.appRoot(), 'Start Boxshelf.bat');
-  if (!fs.existsSync(bat)) throw new Error('Start Boxshelf.bat was not found next to the app.');
+  const bat = path.join(paths.appRoot(), 'Start Tome.bat');
+  if (!fs.existsSync(bat)) throw new Error('Start Tome.bat was not found next to the app.');
   const q = v => `'${String(v).replace(/['‘’‚‛]/g, m => m + m)}'`; // (beta.8: PowerShell also ends a quoted string at curly quotes, as in a folder named with one; doubling makes any of them literal)
   await psRun(`$s = (New-Object -ComObject WScript.Shell).CreateShortcut(${q(lnk)}); $s.TargetPath = ${q(bat)}; $s.WorkingDirectory = ${q(paths.appRoot())}; $s.WindowStyle = 7; $s.Description = 'Tome'; $s.Save()`);
   log('Autostart shortcut created', lnk);
