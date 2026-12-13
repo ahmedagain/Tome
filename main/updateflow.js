@@ -120,8 +120,8 @@ function early() {
   const dd = dataDir(), app = D.appRoot(), notices = [];
   try {
     const p = keep.applyPending({ dataDir: dd, appRoot: app, log });
-    if (p && p.kind === 'bring') notices.push(`Your setup from Boxshelf ${p.from || 'your other folder'} is here.`);
-    else if (p && p.kind === 'undo') notices.push(`Your settings from before the update (Boxshelf ${p.from}) are back.`);
+    if (p && p.kind === 'bring') notices.push(`Your previous setup from ${p.from || 'your other folder'} is here.`);
+    else if (p && p.kind === 'undo') notices.push(`Your settings from before the update (version ${p.from}) are back.`);
     else if (p && p.kind === 'restore') notices.push('The rest of your backup is in: Art Studio and manual picks, sound and theme choices.');
   } catch (e) { log('Waiting change:', e.message); }
   try {
@@ -189,11 +189,11 @@ function init(deps) {
   h('bring:choose', async () => {
     const c = D.getCfg(); if (!c || c.setupDone) return null;
     if (bringBusy || !D.pickFolder) return null;
-    const dir = await D.pickFolder('Choose your old Boxshelf folder');
+    const dir = await D.pickFolder('Choose your previous Tome or Boxshelf folder');
     if (!dir) return null;
     const x = keep.setupAt(dir);
-    if (!x) throw new Error('That folder has no finished Boxshelf setup. Choose the folder your old Boxshelf ran from (it has a "data" folder in it).');
-    if (keep.samePath(x.dataDir, dataDir())) throw new Error('That\'s this Boxshelf\'s own folder. Choose the old one.');
+    if (!x) throw new Error('That folder has no finished Tome or compatible Boxshelf setup. Choose the previous application folder (it has a "data" folder in it).');
+    if (keep.samePath(x.dataDir, dataDir())) throw new Error('That\'s this Tome installation folder. Choose the old one.');
     found = x; log('Bring my setup over: a folder was chosen'); return shown(found);
   });
   h('bring:size', async () => (found ? keep.extrasSize({ from: found, to: { dataDir: dataDir(), appRoot: D.appRoot() } }) : 0));

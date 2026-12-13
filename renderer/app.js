@@ -2306,8 +2306,8 @@ api.onExited(async info=>{uiCrumb("Back from the game");if(info&&info.watched)st
   // (1.82) the emulator closed by itself within seconds: say which, instead of quietly returning to the shelf
   if(info&&info.quick){const e=info.emulatorName||"The emulator";clearTimeout(insertT);clearTimeout(launchTimer);hideInsert();
     /* (beta.12, Linux) a Flatpak emulator and a game on an SD card / USB drive: Flatpak keeps it out until allowed */
-    if(info.flatpakFix){note([`${e} closed right away${info.code?` (code ${info.code})`:""}. `,{br:1},`${e} is a Flatpak, and Flatpak apps can't open games on an SD card or USB drive until they're allowed. In a terminal (Desktop Mode), run once: `,{br:1},{b:info.flatpakFix},{br:1},"Press ",{b:btnWord("back")}," or ",{b:"Esc"}," to go back."],true);runningKind="error";return}
-    note([`${e} closed right away${info.code?` (code ${info.code})`:""}. `,{br:1},`Open ${e} on its own to check its setup: a missing BIOS, keys or firmware is the usual cause. `,{br:1},"Press ",{b:btnWord("back")}," or ",{b:"Esc"}," to go back."],true);runningKind="error";return}
+    if(info.flatpakFix){note([`${e} closed before gameplay${info.code?` (code ${info.code})`:""}. `,{br:1},`${e} is a Flatpak, and Flatpak apps can't open games on an SD card or USB drive until they're allowed. In a terminal (Desktop Mode), run once: `,{br:1},{b:info.flatpakFix},{br:1},"Press ",{b:btnWord("back")}," or ",{b:"Esc"}," to go back."],true);runningKind="error";return}
+    note([`${e} closed right away${info.code?` (code ${info.code})`:""}. `,{br:1},`Open ${e} directly to check the game. For details see data/tome.log in the Tome folder. `,{br:1},"Press ",{b:btnWord("back")}," or ",{b:"Esc"}," to go back."],true);runningKind="error";return}
   document.body.classList.remove("aside");clearTimeout(returnUndo);prepReturn();endLaunch();returnAt=performance.now();
   // the window has just been shown again: let it paint the shelf a few times behind the cover, then reveal it
   await shelfImagesReady(700);await Promise.race([frames(3),wait(300)]);await wait(120);
