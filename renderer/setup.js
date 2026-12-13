@@ -486,6 +486,31 @@ function fixNeeds(){
 }
 function fixRow(label,state,ok,...ctl){return el("div",{class:"wz2-row"},el("div",{class:"wz2-rl"},el("b",{text:label}),el("span",{class:"wz2-st"+(ok?" ok":""),text:state})),el("div",{class:"wz2-rr"},...ctl))}
 const shortPath=p=>{const s=String(p||"");return s.length>58?"…"+s.slice(-56):s};
+let wizardDownload=null;
+function wizardDownloadButtons(def,sc){
+  if(!api.installEmulator||sc.emulator)return [];
+  return (def.downloadOptions||[]).map(option=>{
+    const btn=el("button",{type:"button",class:"btn small",disabled:!!wizardDownload,onclick:async()=>{
+      if(wizardDownload)return;const before=sc.emulator,activeCfg=cfg;
+      wizardDownload={id:def.id,provider:option.id,text:"Checking…"};render();
+      const stop=api.onEmulatorDownloadProgress?.(p=>{
+        if(!wizardDownload||p.systemId!==def.id)return;
+        wizardDownload.text=p.phase==="downloading"?(p.pct==null?"Downloading…":p.pct+"%"):p.phase==="extracting"?"Extracting…":p.phase==="installing"?"Installing…":"Checking…";render();
+      });
+      try{
+        clearTimeout(saveT);await persist();
+        const r=await api.installEmulator(def.id,option.id);
+        if(cfg===activeCfg&&sc.emulator===before){
+          sc.emulator=r.exe;const twin=def.id==="gc"?"wii":def.id==="wii"?"gc":null;
+          if(twin&&cfg.systems[twin]&&!cfg.systems[twin].emulator)cfg.systems[twin].emulator=r.exe;
+          clearTimeout(saveT);await persist();
+        }
+        Shelf.toast(option.name+" ready");
+      }catch(e){Shelf.toast(e.message)}finally{if(stop)stop();wizardDownload=null;if(cfg===activeCfg)render()}
+    }},wizardDownload&&wizardDownload.id===def.id&&wizardDownload.provider===option.id?wizardDownload.text:"Download "+option.name);
+    return btn;
+  });
+}
 function fixSection(b){
   const need=fixNeeds();
   head(b,"Step 2 of 3",need.length?"A few things to finish":"Everything's ready",need.length?"Only what's missing for the shelves you picked. Anything you skip now can be done later in Settings.":"Every shelf you picked has its emulator and its games. On to the box art.");
@@ -499,7 +524,7 @@ function fixSection(b){
       box.append(el("div",{class:"wz2-fh"},el("span",{class:"wz2-fname",text:def.name}),el("button",{type:"button",class:"btn small ghost",onclick:()=>{sc.enabled=false;changed();render()}},"No shelf for now")));
       const find=el("button",{type:"button",class:"btn small"+(sc.emulator?"":" primary"),onclick:async()=>{const p=await api.pick({kind:"file",title:`Find ${def.exeNames[0]}`,filters:[{name:emu,extensions:["exe"]}]}).catch(()=>null);if(p){sc.emulator=p;changed();render()}}},sc.emulator?"Change":"Find it…");
       const get=OFFICIAL[def.id]?el("button",{type:"button",class:"btn small ghost",onclick:()=>openLink(OFFICIAL[def.id][0][1])},`Get ${OFFICIAL[def.id][0][0]} ↗`):null;
-      box.append(fixRow(emu,sc.emulator?"Found":"Not found yet",!!sc.emulator,find,sc.emulator?null:get));
+      box.append(fixRow(emu,sc.emulator?"Found":"Not found yet",!!sc.emulator,find,...wizardDownloadButtons(def,sc),sc.emulator?null:get));
       const sugg=det&&det.systems&&det.systems[def.id]?det.systems[def.id].romDirs.filter(d=>!sc.romDirs.includes(d)):[];
       const add=el("button",{type:"button",class:"btn small"+(sc.romDirs.length?"":" primary"),onclick:async()=>{const p=await api.pick({kind:"folder",title:`Choose the folder with your ${def.name} games`}).catch(()=>null);if(p&&!sc.romDirs.includes(p)){sc.romDirs.push(p);changed();render()}}},sc.romDirs.length?"Add another":"Add folder");
       box.append(fixRow("Games",sc.romDirs.length?sc.romDirs.map(shortPath).join(", "):`The folder with your ${def.name} games (subfolders count too)`,!!sc.romDirs.length,add));

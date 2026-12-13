@@ -814,21 +814,20 @@ async function rlFind(){const my=openId;RL.busy=true;bump();let exe="";try{exe=a
   try{RL.sys=await api.rocketSystems(exe)}catch{}if(isOpen)bump()}
 // Integrated emulator acquisition uses the existing controller-friendly action rows.
 let emuDownloadState=null;
-const downloadProvider=def=>def.id==="gc"||def.id==="wii"?"Dolphin":def.raCore?"RetroArch":"";
-function emuDownloadRow(def){
-  const id=def.id,name=downloadProvider(def);
+function emuDownloadRow(def,option){
+  const id=def.id,name=option.name;
   if(!name||!api.installEmulator)return null;
   return A("Download "+name,"Download","Download the official Windows x64 archive into Tome and use it for this shelf. Existing emulator folders are preserved; the manual website option remains available.",async()=>{
     if(emuDownloadState){toast("An emulator download is already running");return}
     const my=openId, before=sysCfg(id).emulator;
-    emuDownloadState={id,text:"Checking release…"};bump();
+    emuDownloadState={id,provider:option.id,text:"Checking release…"};bump();
     const stop=api.onEmulatorDownloadProgress?.(p=>{
       if(p.systemId!==id||!emuDownloadState)return;
       emuDownloadState.text=p.phase==="downloading"?(p.pct==null?"Downloading…":"Downloading "+p.pct+"%"):p.phase==="extracting"?"Extracting…":p.phase==="installing"?"Installing…":"Checking release…";bump();
     });
     try{
       await save();
-      const r=await api.installEmulator(id);
+      const r=await api.installEmulator(id,option.id);
       if(isOpen&&openId===my&&sysCfg(id).emulator===before){
         sysCfg(id).emulator=r.exe;
         const twin=id==="gc"?"wii":id==="wii"?"gc":null;
@@ -837,7 +836,7 @@ function emuDownloadRow(def){
         toast(name+(r.reused?" found and selected":" downloaded and selected"));
       }else toast(name+" is in your Tome folder; use Find emulators again to select it.");
     }catch(e){toast(errMsg(e))}finally{if(stop)stop();emuDownloadState=null;bump()}
-  },{ns:true,keys:"install emulator download core "+name,sub:()=>emuDownloadState&&emuDownloadState.id===id?{text:emuDownloadState.text}:null});
+  },{ns:true,keys:"install emulator download core "+name,sub:()=>emuDownloadState&&emuDownloadState.id===id&&emuDownloadState.provider===option.id?{text:emuDownloadState.text}:null});
 }
 // one console's page
 function conPages(id){
@@ -883,7 +882,7 @@ function conPages(id){
     A("Open the emulator on its own","Open","Starts the emulator without a game so you can change its graphics or controls.",async()=>{await save();try{await api.launchEmulator(id)}catch(e){toast(errMsg(e))}},{when:()=>!!c.emulator&&!!api.launchEmulator,ns:true}),
     A("Get "+emu,"Open site",`Opens ${emu}'s official download page.`,()=>openLink(OFFICIAL[id]),{when:()=>!!OFFICIAL[id],ns:true}),
     X("Emulator options",p+"emulatorArgs","What Tome passes when it opens the emulator on its own.",{ph:"(none)",d:def.emulatorArgs||"",mono:true})];
-  const downloadRow=emuDownloadRow(def);if(downloadRow)adv.splice(1,0,downloadRow);
+  const downloadRows=(def.downloadOptions||[]).map(o=>emuDownloadRow(def,o)).filter(Boolean);adv.splice(1,0,...downloadRows);
   // the real GameCube startup as a short checklist: the switch says whether your IPL.bin is there; "Add your IPL.bin"
   // shows only while it isn't; its two fine-tunings only while the startup is on
   const iplOk=()=>!!(ipl&&ipl.found&&ipl.found.length);

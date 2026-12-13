@@ -7,9 +7,9 @@
 window.BS_WHATSNEW = [
   {
     tome: true, version: '1.1.0-alpha.1', title: 'Tome 1.1.0 Alpha 1 — integrated emulator downloads',
-    highlights: ['Download Dolphin for Wii and GameCube inside Tome', 'Download RetroArch for supported retro consoles and use the existing core downloader', 'Download progress, staged extraction and existing emulator preservation'],
-    platforms: ['Experimental Windows x64 prerelease. Live downloads and real gameplay still require verification.'],
-    sections: [{ h: 'Emulator acquisition', items: [['Dolphin and RetroArch', 'Settings → Consoles → Emulator & advanced now offers direct official downloads, alongside manual links. Dolphin uses the official release API; RetroArch uses the pinned official 1.22.2 archive.'], ['Safe installation', 'Downloads have host and size restrictions, archive path and type validation, and a staging directory. Existing installations are not overwritten. Independent upstream archive checksums are not supplied by the selected endpoints.'], ['Known limitations', 'Other standalone emulator downloads, application self-update and remaining roadmap requirements are not complete.']]}]
+    highlights: ['Download emulators for every console shelf, including Eglantine, RPCS3 and Dolphin', 'Choose available emulator alternatives in Emulator & advanced or first-run setup', 'Official source validation, progress and existing installation preservation'],
+    platforms: ['Experimental Windows x64 prerelease. Live downloads and actual gameplay remain unverified.'],
+    sections: [{ h: 'Emulator acquisition', items: [['Catalogue', 'Dolphin, RetroArch, Cemu, Eden, Eglantine, PPSSPP, PCSX2, RPCS3, shadPS4, Kyty, Xenia, xemu, Azahar, DuckStation, melonDS, RMG, mGBA, VisualBoyAdvance-M and Flycast. The existing per-console RetroArch core downloads are retained.'], ['Where to find it', 'Settings → Consoles → Emulator & advanced and the initial setup page for missing emulators. Choose an available provider; the emulator path is selected once downloaded.'], ['Download checks', 'Fixed official sources, bounded archive sizes, GitHub SHA-256 digests when supplied, archive path/type validation and staged installation. Existing folders are preserved.'], ['Known limitations', 'Other forks such as Ryubing and Citron still require manual selection until an official archive source is verified. Application self-update and remaining roadmap requirements are outstanding.']]}]
   },
   {
     tome: true, version: '1.0.0-alpha.1', title: 'Tome 1.0.0 Alpha 1',

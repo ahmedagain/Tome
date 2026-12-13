@@ -108,7 +108,7 @@ These features are present in the current source. Compatibility testing is ongoi
 - [x] Consistent typography, colours and default visual identity.
 - [x] Automated Windows builds and release validation.
 - [ ] Improved controller focus and navigation.
-- [ ] Expanded standalone emulator catalogue and download manager (Dolphin and RetroArch download implementation present; live download validation pending).
+- [ ] Integrated download catalogue for every console (provider paths implemented; live validation and remaining alternative forks pending).
 - [ ] Automatic emulator installation and configuration.
 - [ ] Emulator version management and updates.
 - [ ] Enhanced first-run setup experience.
@@ -170,7 +170,7 @@ An example collection:
     ├── PlayStation 4/
     └── Xbox 360/
 
-For GameCube/Wii and RetroArch-supported consoles, Settings → Consoles → select a console → Emulator & advanced → Download Dolphin / Download RetroArch obtains the official archive, stages it in Tome, and selects the emulator. Existing installations are not overwritten. Other emulators retain their official website links. RetroArch cores can then be acquired through Set up for me or at launch. Downloads require Windows x64, the Windows tar utility, and internet access; Dolphin may also need the Microsoft Visual C++ runtime.
+Every console shelf has at least one integrated Windows x64 emulator download option. In Settings → Consoles → select a console → Emulator & advanced, or in the first-run missing-emulator page, choose Download for a supported provider. Official archives are staged and checked; existing folders are not overwritten. Supported providers include Dolphin, RetroArch, Cemu, Eden, Eglantine, PPSSPP, PCSX2, RPCS3, shadPS4, Kyty, Xenia, xemu, Azahar, DuckStation, melonDS, RMG, mGBA, VisualBoyAdvance-M and Flycast. Alternative forks without a verified source (including Ryubing and Citron) still need manual selection. RetroArch cores are available through Set up for me or at launch. Live downloads, runtimes and gameplay still need Windows testing.
 
 Users can select their existing folders without being
 required to move their games into this structure.
