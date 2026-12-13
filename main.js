@@ -200,7 +200,7 @@ function log(...a) {
 }
 process.on('uncaughtException', e => log('ERROR', e && e.stack || e));
 process.on('unhandledRejection', e => log('ERROR', e && e.stack || e));
-log('Starting Boxshelf', app.getVersion());
+log('Starting Tome', app.getVersion());
 if (linux.isLinux) { steamdeck.init({ log }); linuxpad.init({ log }); const d = steamdeck.info(); log('Linux start:', d.deck ? 'Steam Deck' : 'PC', '| started by Steam:', d.steam, '| Game Mode:', d.gameMode, '| options:', d.flags.join(' ') || 'none'); }
 
 // Only one Boxshelf at a time: a second launch brings the first one forward.
@@ -348,11 +348,37 @@ function createWindow() {
     backgroundColor: '#07070c',
     show: false, // shown once its first frame (the logo) is painted: no empty or half-drawn window while it starts
     autoHideMenuBar: true,
-    title: 'Boxshelf',
+    title: 'Tome',
+    icon: path.join(__dirname, 'renderer', 'app-icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true }
   });
   win.once('ready-to-show', () => { if (alive() && !win.isVisible()) win.show(); });
   setTimeout(() => { if (alive() && !win.isVisible()) win.show(); }, 4000); // never left hidden
+  if (process.argv.includes('--tome-smoke-test')) {
+    const smokeWindow = win;
+    let finished = false, checking = false;
+    const smokeErrors = [];
+    const finishSmoke = (ok, detail) => {
+      if (finished) return; finished = true;
+      clearInterval(probe); clearTimeout(deadline);
+      try { fs.writeFileSync(path.join(app.getPath('userData'), 'tome-smoke.json'), JSON.stringify({ ok, detail, version: app.getVersion(), errors: smokeErrors })); }
+      finally { app.exit(ok ? 0 : 1); }
+    };
+    smokeWindow.webContents.on('console-message', (_e, details) => {
+      if (details && typeof details === 'object' && (details.level === 'error' || details.level === 3)) smokeErrors.push(String(details.message || '').slice(0, 300));
+    });
+    smokeWindow.webContents.once('render-process-gone', (_e, d) => finishSmoke(false, 'Renderer stopped: ' + d.reason));
+    const probe = setInterval(async () => {
+      if (checking || finished || smokeWindow.isDestroyed() || smokeWindow.webContents.isLoading()) return;
+      checking = true;
+      try {
+        const status = await smokeWindow.webContents.executeJavaScript("({ title: document.title, bridge: !!window.boxshelf, setup: document.getElementById('setup')?.getAttribute('aria-hidden') === 'false', shelf: !!document.getElementById('scene') })");
+        if (status.title === 'Tome' && status.bridge && status.setup && status.shelf) finishSmoke(smokeErrors.length === 0, status);
+      } catch (e) { finishSmoke(false, String(e.message || e)); }
+      finally { checking = false; }
+    }, 500);
+    const deadline = setTimeout(() => finishSmoke(false, 'Fresh setup did not open in 60 seconds'), 60000);
+  }
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   // (beta.9) the screen busy for several seconds without answering (Windows' "not responding"), and when it's back
@@ -864,7 +890,7 @@ function openShelfMenu(fromKey) {
   // Guide: ask the shelf first — it only accepts on the shelf or the details panel (not Inspect, museum, Settings, starting a game)
   if (!fromKey) { win.webContents.send('shelf:menuRequest'); return; }
   if (!padwatch.isRunning()) watchShelf(); // buttons inside the menu come from the helper
-  if (homemenu.openShelf({ ...(seamless.on() ? { actions: seamless.shelfActions() } : {}), title: 'Home', system: 'Boxshelf', subtitle: shelfSummary, accent: '#9d8cff', glyphs: shelfGlyphs, layout: cfg.ui.homeLayout === 'center' ? 'center' : 'side', confirmButton: shelfSwap ? 'b' : 'a', audioOut: typeof cfg.ui.audioOut === 'string' ? cfg.ui.audioOut : '' }))
+  if (homemenu.openShelf({ ...(seamless.on() ? { actions: seamless.shelfActions() } : {}), title: 'Home', system: 'Tome', subtitle: shelfSummary, accent: '#9d8cff', glyphs: shelfGlyphs, layout: cfg.ui.homeLayout === 'center' ? 'center' : 'side', confirmButton: shelfSwap ? 'b' : 'a', audioOut: typeof cfg.ui.audioOut === 'string' ? cfg.ui.audioOut : '' }))
     win.webContents.send('shelf:menu', { open: true });
 }
 // ---------- the Wii remote on the shelf (Windows) ----------
@@ -2227,7 +2253,7 @@ handle('history:get', () => loadHistory());
 handle('history:touch', ({ id }) => { const open = histOpen; historyStart(String(id)); histOpen = open; return true; }); // Steam / app launches: count the launch, no duration
 handle('trailer:open', ({ url }) => openTrailer(String(url || '')));
 // ---------- start with Windows ----------
-const STARTUP_LNK = () => path.join(process.env.APPDATA || '', 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Startup', 'Boxshelf.lnk');
+const STARTUP_LNK = () => path.join(process.env.APPDATA || '', 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Startup', 'Tome.lnk');
 function psRun(script) {
   return new Promise((resolve, reject) => {
     const enc = Buffer.from("$ProgressPreference = 'SilentlyContinue'\n" + script, 'utf16le').toString('base64');
@@ -2269,7 +2295,7 @@ handle('autostart:set', async ({ enabled }) => {
   const bat = path.join(paths.appRoot(), 'Start Boxshelf.bat');
   if (!fs.existsSync(bat)) throw new Error('Start Boxshelf.bat was not found next to the app.');
   const q = v => `'${String(v).replace(/['‘’‚‛]/g, m => m + m)}'`; // (beta.8: PowerShell also ends a quoted string at curly quotes, as in a folder named with one; doubling makes any of them literal)
-  await psRun(`$s = (New-Object -ComObject WScript.Shell).CreateShortcut(${q(lnk)}); $s.TargetPath = ${q(bat)}; $s.WorkingDirectory = ${q(paths.appRoot())}; $s.WindowStyle = 7; $s.Description = 'Boxshelf'; $s.Save()`);
+  await psRun(`$s = (New-Object -ComObject WScript.Shell).CreateShortcut(${q(lnk)}); $s.TargetPath = ${q(bat)}; $s.WorkingDirectory = ${q(paths.appRoot())}; $s.WindowStyle = 7; $s.Description = 'Tome'; $s.Save()`);
   log('Autostart shortcut created', lnk);
   return { enabled: true, how: 'shortcut' };
 });
@@ -3129,7 +3155,7 @@ app.on('session-created', denyPermissions);
 if (firstInstance) app.whenReady().then(() => { try { startUp(); } catch (e) {
   // something on this PC stops Boxshelf from starting (a read-only folder, a damaged file): say so, don't hang invisibly
   log('ERROR starting', e && e.stack || e);
-  try { dialog.showErrorBox('Boxshelf could not start', `${e && e.message || e}\n\nDetails are in data\\boxshelf.log. Boxshelf needs to be able to write to its own folder.`); } catch {}
+  try { dialog.showErrorBox('Tome could not start', `${e && e.message || e}\n\nDetails are in data\\boxshelf.log. Tome needs to be able to write to its own folder.`); } catch {}
   try { app.exit(1); } catch { process.exit(1); }
 } });
 function startUp() {
