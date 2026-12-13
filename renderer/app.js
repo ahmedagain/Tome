@@ -784,7 +784,7 @@ function bgOff(b){const was=b.classList.contains("on");b.classList.remove("on");
 function updateBg(){
   clearTimeout(bgTimer);
   bgTimer=setTimeout(()=>{
-    if(!cur()||!curGame()){const a=$("bgA");a.querySelector(".tint").style.background=THEMES.tome.tint();a.classList.add("on");bgOff($("bgB"));return} // fresh library has a branded background
+    if(!cur()||!curGame()){const a=$("bgA");a.querySelector(".tint").style.background=themeOf().tint(136,{hue:136},0);a.querySelector("img").removeAttribute("src");a.classList.remove("poster");app.classList.remove("bg-art");a.classList.add("on");bgOff($("bgB"));return} // empty library keeps the chosen theme without stale game artwork
     const s=st(),g=curGame();if(!g)return;const a=$(bgFlip?"bgA":"bgB"),b=$(bgFlip?"bgB":"bgA");bgFlip=!bgFlip;
     a.querySelector(".tint").style.background=themeOf().tint(shelfHue(g),g,shelfPos());fxTheme();
     // 'art': real landscape background art (LaunchBox fanart / hero) fills the screen; a game with only a cover gets
