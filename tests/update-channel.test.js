@@ -45,3 +45,9 @@ test('alpha builds accept subsequent alpha/beta and genuine stable releases', ()
   assert.ok(compare('1.0.0-beta.1', '1.0.0-alpha.2') > 0);
   assert.ok(compare('1.0.0', '1.0.0-beta.1') > 0);
 });
+
+test('explicit alpha skips ambiguous preview tags but accepts newer alphas and stable',()=> {
+  const list=[{tag_name:'v1.0.0',prerelease:true},{tag_name:'v1.1.0-alpha.2',prerelease:true},{tag_name:'v1.1.0',prerelease:false}];
+  assert.deepEqual(eligibleReleases(list,'1.1.0-alpha.1'),list.slice(1));
+  assert.ok(compare('1.1.0-alpha.2','1.1.0-alpha.1')>0);
+});

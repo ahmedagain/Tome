@@ -51,6 +51,7 @@ const padwatch = require('./main/padwatch');
 const homemenu = require('./main/homemenu');
 const emucfg = require('./main/emucfg');
 const emusetup = require('./main/emusetup'); // (beta.7) Set up for me
+const emudownload = require('./main/emudownload');
 const racores = require('./main/racores'); // (beta.7) RetroArch cores downloaded, BIOS files checked
 const previews = require('./main/previews'); // (beta.7) video previews
 const ytclips = require('./main/ytclips'); // (beta.8) console trailers: YouTube trailers kept as short clips
@@ -952,7 +953,7 @@ function handle(name, fn) {
 // pressed (the page itself may not read the clipboard). Never logged.
 handle('clipboard:text', () => { const { clipboard } = require('electron'); return String(clipboard.readText() || '').split(/\r?\n/)[0].trim().slice(0, 512); });
 
-handle('config:get', () => ({ config: cfg, consoles: CONSOLES, apps: [], appRoot: paths.appRoot(), version: app.getVersion(), hasInfo: covers.hasInfo(), settingsBlocked: config.blocked() }));
+handle('config:get', () => ({ config: cfg, consoles: CONSOLES.map(c=>({...c,downloadOptions:emudownload.optionsFor(c)})), apps: [], appRoot: paths.appRoot(), version: app.getVersion(), hasInfo: covers.hasInfo(), settingsBlocked: config.blocked() }));
 // (1.82) Settings → About: the newest beta (force: ask GitHub now, not the answer from this start) and the page's links
 handle('app:updateCheck', ({ force } = {}) => updates.check(app.getVersion(), !!force).then(r => ({ ...r, links: updates.LINKS })));
 updateflow.init({ app, handle, log, updates, version: app.getVersion(), appRoot: () => paths.appRoot(), getCfg: () => cfg, isGameRunning: () => launcher.isRunning(), flushConfig: () => config.flush(), send: (ch, x) => { if (alive()) win.webContents.send(ch, x); },
@@ -2573,6 +2574,16 @@ handle('emusetup:status', async ({ systemId }) => {
   return { ...s, preset: (await setupOpts()).graphics, pending: (cfg.emuSetup.pending || []).some(p => samePath(emuPath(p), exe)), sharedBios: emusetup.sharedBiosDir(), core, bios };
 });
 // (beta.7) Get this core (Settings → a RetroArch console → Set up for me), with its progress on the row
+handle('emudownload:install', async ({ systemId, provider } = {}) => {
+  const def = CONSOLES.find(c => c.id === systemId), options=emudownload.optionsFor(def);
+  if (!options.some(o=>o.id===provider)) throw new Error('This console has no integrated emulator download yet.');
+  busyCheck(); launching = true;
+  try {
+    const r = await emudownload.install(provider, paths.appRoot(), p => { if (alive()) win.webContents.send('emudownload:progress', { systemId, ...p }); });
+    log('Emulator download:', provider, r.reused ? 'existing folder reused' : r.version);
+    return r;
+  } finally { launching = false; }
+});
 handle('racore:get', async ({ systemId }) => {
   const sc = cfg.systems[systemId], def = CONSOLES.find(c => c.id === systemId); if (!sc || !sc.emulator || !def || !def.raCore) throw new Error('This console doesn\'t use a RetroArch core.');
   const exe = emuPath(sc.emulator); if (!/^retroarch\.exe$/i.test(path.basename(exe))) throw new Error('This console doesn\'t run in RetroArch.');

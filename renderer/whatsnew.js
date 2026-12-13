@@ -6,6 +6,12 @@
 //   sections: [{ h, items: [[headline, more]] }] }; newest first.
 window.BS_WHATSNEW = [
   {
+    tome: true, version: '1.1.0-alpha.1', title: 'Tome 1.1.0 Alpha 1 — integrated emulator downloads',
+    highlights: ['Download emulators for every console shelf, including Eglantine, RPCS3 and Dolphin', 'Choose available emulator alternatives in Emulator & advanced or first-run setup', 'Official source validation, progress and existing installation preservation'],
+    platforms: ['Experimental Windows x64 prerelease. Live downloads and actual gameplay remain unverified.'],
+    sections: [{ h: 'Emulator acquisition', items: [['Catalogue', 'Dolphin, RetroArch, Cemu, Eden, Eglantine, PPSSPP, PCSX2, RPCS3, shadPS4, Kyty, Xenia, xemu, Azahar, DuckStation, melonDS, RMG, mGBA, VisualBoyAdvance-M and Flycast. The existing per-console RetroArch core downloads are retained.'], ['Where to find it', 'Settings → Consoles → Emulator & advanced and the initial setup page for missing emulators. Choose an available provider; the emulator path is selected once downloaded.'], ['Download checks', 'Fixed official sources, bounded archive sizes, GitHub SHA-256 digests when supplied, archive path/type validation and staged installation. Existing folders are preserved.'], ['Known limitations', 'Other forks such as Ryubing and Citron still require manual selection until an official archive source is verified. Application self-update and remaining roadmap requirements are outstanding.']]}]
+  },
+  {
     tome: true, version: '1.0.0-alpha.1', title: 'Tome 1.0.0 Alpha 1',
     highlights: ['Aligned application and release version information', 'Improved update version validation and stable-channel filtering', 'Windows folder setup and existing library features'],
     platforms: ['Windows alpha; full controller and emulator validation is still outstanding.'],

@@ -39,7 +39,7 @@ jobs:
       - name: Branding and release regression tests
         run: node scripts/tome-regression-test.js
       - name: Update channel tests
-        run: node --test tests/update-channel.test.js
+        run: node --test tests/update-channel.test.js tests/emudownload.test.js
       - name: Build portable Windows executable
         run: npm run dist
       - name: Build folder setup executable

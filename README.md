@@ -6,7 +6,7 @@
 
 Rediscover the feeling of owning a physical game collection.
 
-[![Version](https://img.shields.io/badge/Version-v1.0.0--alpha.1-819477?style=flat-square)](https://github.com/ahmedagain/Tome)
+[![Version](https://img.shields.io/badge/Version-v1.1.0--alpha.1-819477?style=flat-square)](https://github.com/ahmedagain/Tome)
 [![License](https://img.shields.io/badge/License-GPL--3.0--only-blue?style=flat-square)](LICENSE)
 ![Platform](https://img.shields.io/badge/Platform-Windows-0078D4?style=flat-square)
 
@@ -108,7 +108,7 @@ These features are present in the current source. Compatibility testing is ongoi
 - [x] Consistent typography, colours and default visual identity.
 - [x] Automated Windows builds and release validation.
 - [ ] Improved controller focus and navigation.
-- [ ] Integrated emulator download manager.
+- [ ] Integrated download catalogue for every console (provider paths implemented; live validation and remaining alternative forks pending).
 - [ ] Automatic emulator installation and configuration.
 - [ ] Emulator version management and updates.
 - [ ] Enhanced first-run setup experience.
@@ -170,6 +170,8 @@ An example collection:
     ├── PlayStation 4/
     └── Xbox 360/
 
+Every console shelf has at least one integrated Windows x64 emulator download option. In Settings → Consoles → select a console → Emulator & advanced, or in the first-run missing-emulator page, choose Download for a supported provider. Official archives are staged and checked; existing folders are not overwritten. Supported providers include Dolphin, RetroArch, Cemu, Eden, Eglantine, PPSSPP, PCSX2, RPCS3, shadPS4, Kyty, Xenia, xemu, Azahar, DuckStation, melonDS, RMG, mGBA, VisualBoyAdvance-M and Flycast. Alternative forks without a verified source (including Ryubing and Citron) still need manual selection. RetroArch cores are available through Set up for me or at launch. Live downloads, runtimes and gameplay still need Windows testing.
+
 Users can select their existing folders without being
 required to move their games into this structure.
 
@@ -207,7 +209,7 @@ To build a portable Windows executable:
 
     npm run dist
 
-The Windows build produces `dist/Tome.exe`. With NSIS available on PATH, `npm run dist:setup` also builds `dist/Tome-Setup.exe`. Tome 1.0.0 Alpha 1 is an unsigned, experimental Windows prerelease, not the final 1.0.0 release. Features and compatibility are still being developed; back up your data before upgrading. The built-in update installer remains disabled; releases can be downloaded manually.
+The Windows build produces `dist/Tome.exe`. With NSIS available on PATH, `npm run dist:setup` also builds `dist/Tome-Setup.exe`. The 1.1.0 Alpha 1 build is an unsigned Windows prerelease; back up your data before upgrading. The built-in update installer remains disabled; releases can be downloaded manually.
 
 For detailed configuration, controls, privacy information
 and inherited functionality, see the
