@@ -1,0 +1,100 @@
+name: Windows validation and release
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, 'feature/tome-0.1.0-branding', 'fix/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tome-windows-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Validate source and package metadata
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $paths = @('main.js', 'preload.js', 'preload-home.js', 'preload-wum.js')
+          $paths += (Get-ChildItem main,renderer,shared,scripts -Recurse -File -Filter '*.js' | Where-Object { $_.FullName -notmatch '[\\/]vendor[\\/]' } | Select-Object -ExpandProperty FullName)
+          foreach ($file in $paths) {
+            node --check $file
+            if ($LASTEXITCODE -ne 0) { throw "Syntax check failed: $file" }
+          }
+          node -e "const a=require('./package.json'), b=require('./package-lock.json'); if(a.name!=='tome'||a.productName!=='Tome'||a.version!==b.version||b.packages[''].name!==a.name||b.packages[''].version!==a.version||a.license!=='GPL-3.0-only')process.exit(1)"
+          if ($LASTEXITCODE -ne 0) { throw 'Package metadata mismatch' }
+          if (!(Test-Path LICENSE) -or !(Test-Path THIRD-PARTY-NOTICES.md)) { throw 'Licensing files missing' }
+      - name: Build portable Windows executable
+        run: npm run dist
+      - name: Smoke test packaged executable with fresh configuration
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $exe = (Resolve-Path dist/Tome.exe).Path
+          $dir = Join-Path $env:RUNNER_TEMP 'tome-smoke'
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          Copy-Item $exe (Join-Path $dir 'Tome.exe')
+          $p = Start-Process -FilePath (Join-Path $dir 'Tome.exe') -ArgumentList '--windowed','--tome-smoke-test' -WorkingDirectory $dir -PassThru
+          try {
+            $marker = Join-Path $dir 'data/tome-smoke.json'
+            $limit = (Get-Date).AddSeconds(120)
+            while (!(Test-Path $marker) -and (Get-Date) -lt $limit) { Start-Sleep -Seconds 2 }
+            if (!(Test-Path $marker)) { throw 'Packaged app did not report startup success' }
+            $result = Get-Content $marker -Raw | ConvertFrom-Json
+            Get-Content $marker
+            if (!$result.ok -or $result.version -ne (Get-Content package.json -Raw | ConvertFrom-Json).version) { throw 'Packaged startup smoke test failed' }
+            if (!$p.WaitForExit(20000)) { throw 'Packaged app failed to exit' }
+          } finally {
+            if (!$p.HasExited) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
+            if (Test-Path (Join-Path $dir 'data/boxshelf.log')) { Get-Content (Join-Path $dir 'data/boxshelf.log') -Tail 100 }
+          }
+      - name: Collect release files
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force release | Out-Null
+          Copy-Item dist/Tome.exe,LICENSE,THIRD-PARTY-NOTICES.md release/
+          $hash = (Get-FileHash release/Tome.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  Tome.exe" | Set-Content release/SHA256SUMS.txt -Encoding ascii
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Tome-Windows
+          path: release/
+          if-no-files-found: error
+  publish:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Tome-Windows
+          path: release
+      - name: Publish validated preview (never replace an existing version)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="$(node -p "require('./package.json').version")"
+          [[ "$version" =~ ^0\.[0-9]+\.[0-9]+$ ]]
+          if gh release view "v$version" >/dev/null 2>&1; then
+            echo "Version already released; increment the patch version for a new build."
+            exit 0
+          fi
+          node scripts/release-notes.js "$version" > notes.md
+          printf '\nWindows preview; automated fresh-start smoke test passed. Real controller, emulator and hardware coverage is not yet complete. The executable is unsigned.\n\nGPL-3.0-only source is available in the source archive attached to this release. See LICENSE and THIRD-PARTY-NOTICES.md.\n' >> notes.md
+          gh release create "v$version" release/Tome.exe release/SHA256SUMS.txt release/LICENSE release/THIRD-PARTY-NOTICES.md --target "$GITHUB_SHA" --title "Tome v$version" --notes-file notes.md --prerelease

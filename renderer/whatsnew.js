@@ -6,6 +6,12 @@
 //   sections: [{ h, items: [[headline, more]] }] }; newest first.
 window.BS_WHATSNEW = [
   {
+    version: '0.1.0', title: 'Welcome to Tome',
+    highlights: ['Original Tome identity and startup animation', 'Portable Windows executable', 'Dedicated Tome release page'],
+    platforms: ['Windows is the initial release target. Linux and Android remain unvalidated.'],
+    sections: [{ h: 'Foundation', items: [['Tome identity', 'An original book-and-disc icon and warm sage and ivory startup palette.'], ['Updates', 'Download new builds from the Tome release page. In-app installation is deferred.']] }]
+  },
+  {
     // (android: the Thor's APK for this round calls itself 1.82.0-beta.14 too; it gets Everywhere + Android)
     version: '1.82.0-beta.14', android: '1.82.0-beta.14', date: '2026-11-11', title: 'New themes and sounds, a new Details page, and Xbox 360 and PS3 achievements',
     highlights: [
