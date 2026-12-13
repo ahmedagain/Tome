@@ -6,7 +6,7 @@
 
 Rediscover the feeling of owning a physical game collection.
 
-[![Version](https://img.shields.io/badge/Version-v0.1.1-819477?style=flat-square)](https://github.com/ahmedagain/Tome)
+[![Version](https://img.shields.io/badge/Version-v0.1.2-819477?style=flat-square)](https://github.com/ahmedagain/Tome)
 [![License](https://img.shields.io/badge/License-GPL--3.0--only-blue?style=flat-square)](LICENSE)
 ![Platform](https://img.shields.io/badge/Platform-Windows-0078D4?style=flat-square)
 
@@ -187,6 +187,12 @@ Windows is the primary development platform.
 The inherited Linux and Android source is retained,
 but Tome-specific compatibility is not yet verified.
 
+### Install on Windows
+
+Download `Tome-Setup.exe` from [Releases](https://github.com/ahmedagain/Tome/releases). Choose a dedicated, writable Tome folder. Setup places `Tome.exe`, licensing files, `data/` and `reports/` together. Open Tome.exe in that folder. To upgrade, close Tome and run the next setup in the same folder; existing data and reports are not removed. Game and emulator folders remain independently configurable.
+
+Logs are in `data/tome.log`. Settings → System → Report a problem writes a redacted diagnostic report in `reports/`. Use Settings → System → App folder to locate them.
+
 ### Run from Source
 
     git clone https://github.com/ahmedagain/Tome.git
@@ -202,7 +208,7 @@ To build a portable Windows executable:
 
     npm run dist
 
-The Windows build produces `dist/Tome.exe`. The first release is an unsigned preview; test the executable before relying on it. The built-in update installer is disabled for this initial series; releases can be downloaded manually.
+The Windows build produces `dist/Tome.exe`. With NSIS available on PATH, `npm run dist:setup` also builds `dist/Tome-Setup.exe`. The first release is an unsigned preview; test the executable before relying on it. The built-in update installer is disabled for this initial series; releases can be downloaded manually.
 
 For detailed configuration, controls, privacy information
 and inherited functionality, see the

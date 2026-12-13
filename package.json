@@ -1,7 +1,7 @@
 {
   "name": "tome",
   "productName": "Tome",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "A controller-first library for physical game collections",
   "license": "GPL-3.0-only",
   "main": "main.js",
@@ -10,6 +10,7 @@
     "start": "electron .",
     "windowed": "electron . --windowed",
     "dist": "electron-builder --win portable --publish never",
+    "dist:setup": "npm run dist && makensis scripts/tome-setup.nsi",
     "dist:linux": "electron-builder --linux AppImage --publish never"
   },
   "devDependencies": {
