@@ -21,7 +21,7 @@ const send = (ch, x) => { try { D.send(ch, x); } catch {} };
 const gameMode = () => { const e = env(); return process.platform === 'linux' && !!(e.SteamGamepadUI || e.GAMESCOPE_WAYLAND_DISPLAY || e.XDG_CURRENT_DESKTOP === 'gamescope'); };
 function writable(dir) { const f = path.join(dir, `.boxshelf-write-test-${process.pid}`); try { fs.writeFileSync(f, ''); fs.unlinkSync(f); return true; } catch { return false; } }
 const WHY = {
-  'manual-only': 'Automatic installation of application updates is not enabled in Tome 0.1. Download new builds from the Tome releases page.',
+  'manual-only': 'Automatic installation of application updates is not enabled in this Tome build. Download new builds from the Tome releases page.',
   dev: 'Update now works in the downloaded Boxshelf. Get the new one from its page instead.',
   'not-portable': 'This Boxshelf isn\'t the downloaded one, so it can\'t update itself. Get the new one from its page instead.',
   'not-appimage': 'Update now works when Boxshelf runs from its AppImage. Get the new one from its page instead.',

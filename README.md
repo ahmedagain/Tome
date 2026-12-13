@@ -6,7 +6,7 @@
 
 Rediscover the feeling of owning a physical game collection.
 
-[![Version](https://img.shields.io/badge/Version-v1.0.0-819477?style=flat-square)](https://github.com/ahmedagain/Tome)
+[![Version](https://img.shields.io/badge/Version-v1.1.0--alpha.1-819477?style=flat-square)](https://github.com/ahmedagain/Tome)
 [![License](https://img.shields.io/badge/License-GPL--3.0--only-blue?style=flat-square)](LICENSE)
 ![Platform](https://img.shields.io/badge/Platform-Windows-0078D4?style=flat-square)
 
@@ -108,7 +108,7 @@ These features are present in the current source. Compatibility testing is ongoi
 - [x] Consistent typography, colours and default visual identity.
 - [x] Automated Windows builds and release validation.
 - [ ] Improved controller focus and navigation.
-- [ ] Integrated emulator download manager.
+- [ ] Expanded standalone emulator catalogue and download manager (Dolphin and RetroArch download implementation present; live download validation pending).
 - [ ] Automatic emulator installation and configuration.
 - [ ] Emulator version management and updates.
 - [ ] Enhanced first-run setup experience.
@@ -170,6 +170,8 @@ An example collection:
     ├── PlayStation 4/
     └── Xbox 360/
 
+For GameCube/Wii and RetroArch-supported consoles, Settings → Consoles → select a console → Emulator & advanced → Download Dolphin / Download RetroArch obtains the official archive, stages it in Tome, and selects the emulator. Existing installations are not overwritten. Other emulators retain their official website links. RetroArch cores can then be acquired through Set up for me or at launch. Downloads require Windows x64, the Windows tar utility, and internet access; Dolphin may also need the Microsoft Visual C++ runtime.
+
 Users can select their existing folders without being
 required to move their games into this structure.
 
@@ -207,7 +209,7 @@ To build a portable Windows executable:
 
     npm run dist
 
-The Windows build produces `dist/Tome.exe`. With NSIS available on PATH, `npm run dist:setup` also builds `dist/Tome-Setup.exe`. The 1.0.0 build is an unsigned preview; test the executable before relying on it. The built-in update installer remains disabled; releases can be downloaded manually.
+The Windows build produces `dist/Tome.exe`. With NSIS available on PATH, `npm run dist:setup` also builds `dist/Tome-Setup.exe`. The 1.1.0 Alpha 1 build is an unsigned Windows prerelease; back up your data before upgrading. The built-in update installer remains disabled; releases can be downloaded manually.
 
 For detailed configuration, controls, privacy information
 and inherited functionality, see the

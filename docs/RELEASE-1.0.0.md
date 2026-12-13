@@ -29,3 +29,8 @@ Deferred: advanced emulator version management, integrated mod hub/automatic mod
 
 ## Final release criteria
 Every active gate must have a linked commit/source and passing relevant tests; failures must be resolved, not suppressed. Run automated Windows fresh installation, upgrade with sentinel user files, packaged app startup, updater integrity/rollback, emulator/core and launch/focus regression tests; record real controller and emulator hardware limitations rather than claiming they passed. Verify Ryubing with lawful user-provided game content. Do not publish a stable release while any required feature is incomplete or any release-critical test is unverified. Only then synchronize package/lockfile/version surfaces, use the existing release workflow to publish v1.0.0 with the verified installer, and verify the public asset. Never silently overwrite an existing published tag or release.
+
+## 1.1.0 Alpha 1 follow-up
+- Implemented a controller-accessible Dolphin/RetroArch download row under Emulator & advanced, using official sources, bounded download, preflight archive validation, staged extraction, existing-folder preservation and progress. Existing core acquisition retained.
+- Provider scope: Dolphin (Wii/GameCube) and RetroArch-backed consoles, Windows x64. Other standalone emulators and independent upstream checksum validation remain outstanding. The published 1.0.0 preview will need a manual upgrade to an explicit alpha.
+- Provider/path/list validation tests added; Windows build and actual upstream downloads/game launches not yet verified. No completion claim for other gates; application updater remains disabled.

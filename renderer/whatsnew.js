@@ -6,6 +6,12 @@
 //   sections: [{ h, items: [[headline, more]] }] }; newest first.
 window.BS_WHATSNEW = [
   {
+    tome: true, version: '1.1.0-alpha.1', title: 'Tome 1.1.0 Alpha 1 — integrated emulator downloads',
+    highlights: ['Download Dolphin for Wii and GameCube inside Tome', 'Download RetroArch for supported retro consoles and use the existing core downloader', 'Download progress, staged extraction and existing emulator preservation'],
+    platforms: ['Experimental Windows x64 prerelease. Live downloads and real gameplay still require verification.'],
+    sections: [{ h: 'Emulator acquisition', items: [['Dolphin and RetroArch', 'Settings → Consoles → Emulator & advanced now offers direct official downloads, alongside manual links. Dolphin uses the official release API; RetroArch uses the pinned official 1.22.2 archive.'], ['Safe installation', 'Downloads have host and size restrictions, archive path and type validation, and a staging directory. Existing installations are not overwritten. Independent upstream archive checksums are not supplied by the selected endpoints.'], ['Known limitations', 'Other standalone emulator downloads, application self-update and remaining roadmap requirements are not complete.']]}]
+  },
+  {
     tome: true, version: '1.0.0', title: 'Tome 1.0.0 preview',
     highlights: ['Aligned application and release version information', 'Improved update version validation and stable-channel filtering', 'Windows folder setup and existing library features'],
     platforms: ['Windows preview; full controller and emulator validation is still outstanding.'],

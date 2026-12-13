@@ -51,6 +51,7 @@ const padwatch = require('./main/padwatch');
 const homemenu = require('./main/homemenu');
 const emucfg = require('./main/emucfg');
 const emusetup = require('./main/emusetup'); // (beta.7) Set up for me
+const emudownload = require('./main/emudownload');
 const racores = require('./main/racores'); // (beta.7) RetroArch cores downloaded, BIOS files checked
 const previews = require('./main/previews'); // (beta.7) video previews
 const ytclips = require('./main/ytclips'); // (beta.8) console trailers: YouTube trailers kept as short clips
@@ -2573,6 +2574,16 @@ handle('emusetup:status', async ({ systemId }) => {
   return { ...s, preset: (await setupOpts()).graphics, pending: (cfg.emuSetup.pending || []).some(p => samePath(emuPath(p), exe)), sharedBios: emusetup.sharedBiosDir(), core, bios };
 });
 // (beta.7) Get this core (Settings → a RetroArch console → Set up for me), with its progress on the row
+handle('emudownload:install', async ({ systemId } = {}) => {
+  const def = CONSOLES.find(c => c.id === systemId), provider = emudownload.providerFor(def);
+  if (!provider) throw new Error('This console has no integrated emulator download yet.');
+  busyCheck(); launching = true;
+  try {
+    const r = await emudownload.install(provider, paths.appRoot(), p => { if (alive()) win.webContents.send('emudownload:progress', { systemId, ...p }); });
+    log('Emulator download:', provider, r.reused ? 'existing folder reused' : r.version);
+    return r;
+  } finally { launching = false; }
+});
 handle('racore:get', async ({ systemId }) => {
   const sc = cfg.systems[systemId], def = CONSOLES.find(c => c.id === systemId); if (!sc || !sc.emulator || !def || !def.raCore) throw new Error('This console doesn\'t use a RetroArch core.');
   const exe = emuPath(sc.emulator); if (!/^retroarch\.exe$/i.test(path.basename(exe))) throw new Error('This console doesn\'t run in RetroArch.');

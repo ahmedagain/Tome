@@ -49,7 +49,9 @@ function eligibleReleases(list, current) {
   return list.filter(r => {
     if (!r || r.draft) return false;
     const v = parse(r.tag_name);
-    return !!v && (!stableOnly || (!r.prerelease && v.pre.length === 0));
+    if (!v) return false;
+    if (installed.pre.length && v.nums[0] >= 1 && !v.pre.length && r.prerelease) return false;
+    return !stableOnly || (!r.prerelease && v.pre.length === 0);
   });
 }
 

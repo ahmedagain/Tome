@@ -27,6 +27,8 @@ contextBridge.exposeInMainWorld('boxshelf', {
   // (beta.7) Set up for me
   emuSetupStatus: (systemId) => call('emusetup:status', { systemId }), emuSetupPlan: (systemId) => call('emusetup:plan', { systemId }),
   emuSetupApply: (systemId, on) => call('emusetup:apply', { systemId, on }), emuSetupUndo: (systemId) => call('emusetup:undo', { systemId }), emuSetupAuto: () => call('emusetup:auto'),
+  installEmulator: process.platform === 'win32' && process.arch === 'x64' ? systemId => call('emudownload:install', { systemId }) : undefined,
+  onEmulatorDownloadProgress: fn => { const h = (_e,d) => fn(d); ipcRenderer.on('emudownload:progress',h); return () => ipcRenderer.removeListener('emudownload:progress',h); },
   getCore: (systemId) => call('racore:get', { systemId }), openBiosFolder: (systemId) => call('bios:open', { systemId }),
   onCoreProgress: (fn) => { const h = (_e, d) => fn(d); ipcRenderer.on('racore:progress', h); return () => ipcRenderer.removeListener('racore:progress', h); },
   log: msg => ipcRenderer.send('renderer:log', String(msg).slice(0, 2000)),
