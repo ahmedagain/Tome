@@ -6,7 +6,7 @@
 
 Rediscover the feeling of owning a physical game collection.
 
-[![Version](https://img.shields.io/badge/Target-v0.1.0-819477?style=flat-square)](https://github.com/ahmedagain/Tome)
+[![Version](https://img.shields.io/badge/Version-v0.1.0-819477?style=flat-square)](https://github.com/ahmedagain/Tome)
 [![License](https://img.shields.io/badge/License-GPL--3.0--only-blue?style=flat-square)](LICENSE)
 ![Platform](https://img.shields.io/badge/Platform-Windows-0078D4?style=flat-square)
 
