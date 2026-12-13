@@ -1,0 +1,34 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { compare, eligibleReleases } = require('../main/updates');
+
+const releases = [
+  { tag_name: 'v1.1.0' },
+  { tag_name: 'v1.2.0-beta.1', prerelease: true },
+  { tag_name: 'v1.3.0', prerelease: true },
+  { tag_name: 'v9.0.0garbage' },
+  { tag_name: 'v2.0.0', draft: true },
+  { tag_name: 'v1.4.0-01' },
+  { tag_name: 'v1.5.0-beta..1' },
+];
+
+test('stable Tome excludes draft, malformed and prerelease tags', () => {
+  assert.deepEqual(eligibleReleases(releases, '1.0.0').map(r => r.tag_name), ['v1.1.0']);
+});
+test('existing preview builds can still find prereleases', () => {
+  assert.deepEqual(eligibleReleases(releases, '0.1.2').map(r => r.tag_name),
+    ['v1.1.0', 'v1.2.0-beta.1', 'v1.3.0']);
+});
+test('numeric prerelease ordering', () => {
+  assert.ok(compare('1.0.0-beta.10', '1.0.0-beta.2') > 0);
+});
+test('stable wins over release candidate', () => {
+  assert.ok(compare('1.0.0', '1.0.0-rc.1') > 0);
+});
+test('build metadata does not affect precedence', () => {
+  assert.equal(compare('1.0.0+ci.1', '1.0.0'), 0);
+});
+test('unrecognised installed version does not select an update', () => {
+  assert.deepEqual(eligibleReleases(releases, 'garbage'), []);
+});
