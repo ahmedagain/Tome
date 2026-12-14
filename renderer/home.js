@@ -28,7 +28,7 @@
     back: P('M15 5l-7 7 7 7')
   };
   const LABEL = { resume: 'Resume', save: 'Save state', load: 'Load state', shot: 'Screenshot', quit: 'Quit to shelf', power: 'Power', ach: 'Achievements',
-    shelfhome: 'Home shelf', museum: 'Museum', settings: 'Settings', sessionsettings: 'Game settings', layout: 'Menu layout', motion: 'Reduce motion', emulatorinfo: 'Running emulator', controls: 'Controller mapping', ctlstatus: 'Detected XInput devices', ctlslot: 'Controller slot', ctla: 'Game A', ctlb: 'Game B', ctlx: 'Game X / Wii 1', ctly: 'Game Y / Wii 2', ctlstyle: 'Wii Remote type', controllerapply: 'Apply mapping and quit game', controllernative: 'Quit game and open emulator settings', desktop: 'Go to desktop',
+    shelfhome: 'Home shelf', museum: 'Museum', settings: 'Settings', sessionsettings: 'Game settings', layout: 'Menu layout', motion: 'Reduce motion', emulatorinfo: 'Running emulator', controls: 'Controller mapping', ctlstatus: 'XInput controller slots', ctlnative: 'Native controllers', ctlactive: 'Emulator input device', ctlslot: 'Controller slot', ctla: 'Game A', ctlb: 'Game B', ctlx: 'Game X / Wii 1', ctly: 'Game Y / Wii 2', ctlstyle: 'Wii Remote type', controllerapply: 'Apply mapping and quit game', controllernative: 'Quit game and open emulator settings', desktop: 'Go to desktop',
     sleep: 'Sleep', restart: 'Restart', shutdown: 'Shut down', quitapp: 'Quit Tome', back: 'Back' };
   const HOLD = new Set(['quit', 'restart', 'shutdown', 'quitapp', 'controllerapply', 'controllernative']); // these need A held, so a stray press never does them
   const SEP_BEFORE = new Set(['power', 'quit']);
@@ -53,7 +53,9 @@
     if (id === 'motion') return document.body.classList.contains('reduce-motion') ? 'On' : 'Off';
     if (id === 'emulatorinfo') return info.emulator || 'External game';
     if (id === 'controls') return '›';
-    if (id === 'ctlstatus') return ctlLoading ? 'Detecting…' : !ctl ? 'Not available' : ctl.slots.length ? ctl.slots.map(s=>'P'+(s+1)).join(', ') : 'None · use native settings';
+    if (id === 'ctlstatus') return ctlLoading ? 'Detecting…' : !ctl ? 'Not available' : ctl.slots.length ? ctl.slots.map(s=>'P'+(s+1)).join(', ') : !ctl.probeOk ? 'Detection failed · retry' : 'None · native pads use SDL / HID';
+    if(id==='ctlnative')return ctl&&ctl.native&&ctl.native.length?ctl.native.join(', '):'Not identified';
+    if(id==='ctlactive')return ctl&&ctl.config&&ctl.config.device||'Check emulator configuration';
     if (id === 'ctlslot') return ctl ? 'P'+(ctl.profile.slot+1)+' · press to change' : '';
     if (ctlFaces[id]) return ctl ? 'Physical '+ctl.profile.face[ctlFaces[id]] : '';
     if (id === 'ctlstyle') return ctl && ctl.profile.style === 'sideways' ? 'Sideways' : 'Nunchuk';
@@ -121,17 +123,18 @@
       ctl={...data,profile:data.config&&data.config.profile};
       // Prefer the sole attached XInput controller when the existing device is not XInput.
       if(ctl.profile&&ctl.slots.length&&!ctl.slots.includes(ctl.profile.slot))ctl.profile.slot=ctl.slots[0];
-      items=['ctlstatus',...(ctl.supported&&ctl.slots.length?['ctlslot','ctla','ctlb','ctlx','ctly',...(ctl.system==='wii'?['ctlstyle']:[]),'controllerapply']:[]),'controllernative','back'];
+      ctl.manual=!ctl.probeOk;ctl.choices=ctl.slots.length?ctl.slots:ctl.manual?[0,1,2,3]:[];
+      items=['ctlstatus','ctlnative','ctlactive',...(ctl.supported&&ctl.choices.length?['ctlslot','ctla','ctlb','ctlx','ctly',...(ctl.system==='wii'?['ctlstyle']:[]),'controllerapply']:[]),'controllernative','back'];
     }catch(e){if(seq!==ctlSeq||!inControls||!open)return;items=['controllernative','back'];ctlToast(e.message||'Controller information unavailable');}
     finally{if(seq===ctlSeq&&inControls&&open){ctlLoading=false;sel=0;render();}}
   }
   function leaveControls(){ctlSeq++;inControls=false;ctl=null;items=settingsItems();sel=Math.max(0,items.indexOf('controls'));render();cue('back');}
   async function applyControls(){
     if(!ctl||!ctl.profile||prefsBusy)return;
-    if(!ctl.slots.includes(ctl.profile.slot)){ctlToast('Choose a connected controller slot first');return;}
+    if(!ctl.choices.includes(ctl.profile.slot)){ctlToast('Choose a controller slot first');return;}
     prefsBusy=true;const seq=ctlSeq;
     try{
-      const r=await api.controls({mode:'prepare',profile:ctl.profile});
+      const r=await api.controls({mode:'prepare',profile:{...ctl.profile,manual:ctl.manual}});
       if(seq!==ctlSeq||!open||!inControls)return;
       if(!r||!r.ok)throw Error('Controller mapping not accepted');
       close('controllerapply');
@@ -284,11 +287,11 @@
     if (id === 'layout' || id === 'motion') { changePreference(id); return; }
     if(id==='controls'){enterControls();return;}
     if(id==='ctlstatus'){enterControls();return;}
-    if(id==='ctlslot'&&ctl){const i=ctl.slots.indexOf(ctl.profile.slot);ctl.profile.slot=ctl.slots[(i+1)%ctl.slots.length];render();return;}
+    if(id==='ctlslot'&&ctl){const i=ctl.choices.indexOf(ctl.profile.slot);ctl.profile.slot=ctl.choices[(i+1)%ctl.choices.length];render();return;}
     if(ctlFaces[id]&&ctl){const k=ctlFaces[id],buttons=['A','B','X','Y'];ctl.profile.face[k]=buttons[(buttons.indexOf(ctl.profile.face[k])+1)%buttons.length];render();return;}
     if(id==='ctlstyle'&&ctl){ctl.profile.style=ctl.profile.style==='nunchuk'?'sideways':'nunchuk';render();return;}
     if(id==='controllerapply'){applyControls();return;}
-    if(id==='emulatorinfo')return;
+    if(id==='emulatorinfo'||id==='ctlnative'||id==='ctlactive')return;
     if (id === 'ach') return enterAch();
     if (id === 'power') return enterPower();
     if (id === 'back') return inControls ? leaveControls() : inSettings ? leaveSettings() : leavePower();

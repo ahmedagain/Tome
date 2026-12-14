@@ -443,6 +443,11 @@ while ($true) {
       # MENU 1: start from the buttons as they are now (no stale taps); FRONT: the game in front, the pointer parked in the corner
       if ($w[0] -eq 'MENU') { $menu = ($w[1] -eq '1'); if ($menu) { $fresh = $true; $acc = @(0,0,0,0,0,0) }; if (-not $ninStart) { [XI]::NinOn = $menu } }
       # (FRONT keep: the Home menu closing over a media app, where the pointer is the user's own and stays put)
+      elseif ($w[0] -eq 'PADS') {
+        $ids = @()
+        for ($j=0; $j -lt 6; $j++) { $ss=[XI+ST]::new(); if ([XI]::Get($j,[ref]$ss) -eq 0) { $ids += $j } }
+        Write-Output ('PADS ' + $w[1] + ' ' + ($ids -join ','))
+      }
       elseif ($w[0] -eq 'FRONT') { $fgOk = FrontGame; Write-Output ('GAMEFOCUS ' + $(if ($fgOk) { 1 } else { 0 })); $frontUntil = (Get-Date).AddSeconds(8); if (-not ($mouse -and $w[1] -eq 'keep')) { [XI]::SetCursorPos(32000, 32000) | Out-Null } }
       # FOCUS <hwnd>: give Boxshelf's own window the keyboard focus (Windows refuses a background app asking for it itself;
       # this helper may, because it just sent input). Without focus Chromium delivers no controller input to the shelf.
@@ -610,6 +615,7 @@ function start(comboName, holdMs, onQuit, opts = {}) {
       if (line.startsWith('BTN ') && opts.onButton) { const [, name, d] = line.split(' '); try { opts.onButton(name, d === '1'); } catch {} }
       if (line.startsWith('KEYS-DONE ') || line.startsWith('KEYS-FAIL ')) { const ok = line.startsWith('KEYS-DONE'), id = line.slice(10).trim(); const f = pendingKeys.get(id); if (f) { pendingKeys.delete(id); if (!ok) log('padwatch: the game window could not be brought to the front, keys not sent'); try { f(ok); } catch {} } }
       if (line.startsWith('FOCUSED ')) { if (line.endsWith('1')) focusWant = null; } if (line.startsWith('FOCUSED ')) log('padwatch: gave Tome the focus', line.endsWith('1') ? 'ok' : '(Windows refused)');
+      if (line.startsWith('PADS ')) { const m=/^PADS (\d+)\s*([0-5](?:,[0-5])*)?$/.exec(line); if(m){const cb=padQueries.get(m[1]);if(cb){padQueries.delete(m[1]);cb({ok:true,slots:(m[2]||'').split(',').filter(Boolean).map(Number)});}} }
       if (line.startsWith('GAMEFOCUS ')) log('padwatch: game focus handoff', line.endsWith('1') ? 'ok' : 'Windows refused; retrying during handoff');
       if (line === 'FULLSCREEN-SKIPPED') log('padwatch: app never came to the front, fullscreen key not sent');
     }
@@ -628,7 +634,7 @@ function start(comboName, holdMs, onQuit, opts = {}) {
 }
 // (the script file goes now too: the 'exit' cleanup never runs if Boxshelf itself is quitting)
 let stops = 0; // (beta.10) counts stop() calls: a restart planned before one is dropped
-function stop() { stops++; if (tbWait) { const f = tbWait; tbWait = null; f(false); } if (proc) { const p = proc; proc = null; try { p.kill(); } catch {} if (p.clickHeld) { p.clickHeld = false; releaseClick(); } } if (curPs1) { try { require('fs').unlinkSync(curPs1); } catch {} curPs1 = null; } pendingKeys.clear(); }
+function stop() { stops++; if (tbWait) { const f = tbWait; tbWait = null; f(false); } if (proc) { const p = proc; proc = null; try { p.kill(); } catch {} if (p.clickHeld) { p.clickHeld = false; releaseClick(); } } if (curPs1) { try { require('fs').unlinkSync(curPs1); } catch {} curPs1 = null; } pendingKeys.clear(); for(const f of padQueries.values())f({ok:false,slots:[]});padQueries.clear(); }
 // A helper killed (game over, Boxshelf quitting) while A held the pointer's left button down can't let it go itself: a
 // one-line PowerShell does it, with the cached helper DLL when there is one (no compile). (Encoded: no quoting trouble.)
 function releaseClick() {
@@ -724,8 +730,19 @@ function taskbarPs(show) { const t = taskbarType(); return `$ErrorActionPreferen
 
 const isRunning = () => !!proc;
 const isReady = () => !!(proc && proc.ready);
+let padQuerySeq=0;const padQueries=new Map();
+function controllerSnapshot(){
+  if(!isReady())return Promise.resolve({ok:false,slots:[]});
+  const id=String(++padQuerySeq);
+  return new Promise(resolve=>{
+    let timer;const done=r=>{clearTimeout(timer);resolve(r)};
+    padQueries.set(id,done);
+    timer=setTimeout(()=>{padQueries.delete(id);done({ok:false,slots:[]});},6000);
+    if(!command('PADS '+id)){padQueries.delete(id);done({ok:false,slots:[]});}
+  });
+}
 // Boxshelf's own window handle (decimal string): kept below a running game (see Sink in the helper)
 let selfHwnd = '0'; function setSelf(hwnd) { selfHwnd = String(hwnd || '0'); }
 // the last Home came from a Nintendo pad (slot 4): the Home menu then follows its A/B layout under Confirm "Match my controller"
 let homeNin = false; const homeFromNintendo = () => homeNin;
-module.exports = { init, start, stop, isRunning, isReady, setMenu, setShelfPad, sendKeys, COMBOS, front, focusWindow, focusOnce, focusPending, homeFromNintendo, setSelf, cover, taskbar, taskbarSync, taskbarGuard };
+module.exports = { init, start, stop, isRunning, isReady, controllerSnapshot, setMenu, setShelfPad, sendKeys, COMBOS, front, focusWindow, focusOnce, focusPending, homeFromNintendo, setSelf, cover, taskbar, taskbarSync, taskbarGuard };

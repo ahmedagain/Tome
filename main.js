@@ -806,10 +806,13 @@ homemenu.init({ padwatch, log, getWin: () => (alive() ? win : null), getUi: () =
   controllerInfo: async (meta, requested) => {
     if(process.platform!=='win32'||!launcher.isRunning()||!meta.file||!meta.exe||!paths.isFile(meta.exe))return null;
     const supported=controllerProfile.supported(meta.systemId,meta.exe);
-    if(requested!==undefined){if(!supported)throw Error('Use native controller settings for this emulator.');const p=controllerProfile.normalize(requested);if(!(await padsense.xinputSlots()).includes(p.slot))throw Error('That XInput controller is no longer connected.');return {profile:p};}
-    const slots=await padsense.xinputSlots();
+    if(requested!==undefined){if(!supported)throw Error('Use native controller settings for this emulator.');const p=controllerProfile.normalize(requested);const snap=await padwatch.controllerSnapshot(),probe=snap.ok?null:await padsense.probeXInput();const detected=padsense.combineControllers(snap,probe,[]);if(detected.probeOk&&!detected.slots.includes(p.slot))throw Error('That XInput controller is not connected. For PlayStation or Nintendo devices, use native controller mapping.');if(!detected.probeOk&&!requested.manual)throw Error('Controller detection failed. Choose a slot manually or use native settings.');return {profile:p};}
+    const snapshot=await padwatch.controllerSnapshot();
+    const [probe,physical]=await Promise.all([snapshot.ok?Promise.resolve(null):padsense.probeXInput(),padsense.list()]);
+    const detection=padsense.combineControllers(snapshot,probe,physical);
+    log('Controller detection:', JSON.stringify(detection));
     let config=null;try{if(supported)config=controllerProfile.current(meta.systemId,meta.exe);}catch(e){log('Controller config read:',e.message);}
-    return {supported:!!config,slots,config,system:meta.systemId,emulator:path.basename(meta.exe)};
+    return {supported:!!config,...detection,config,system:meta.systemId,emulator:path.basename(meta.exe)};
   },
   onController: (meta,profile) => {
     if(!launcher.isRunning()||!meta.file||!paths.isFile(meta.exe))return;
@@ -1776,7 +1779,7 @@ async function launchGameNow(systemId, file, sc) {
   if (ipl && sc.hideDolphinWarnings) extra.push('-C', 'Dolphin.Interface.UsePanicHandlers=False');
   if(process.platform==='win32'&&cfg.emuSetup.auto!==false&&controllerProfile.supported(systemId,sc.emulator)){
     try{const current=controllerProfile.current(systemId,sc.emulator);if(current&&!current.configured&&!current.device&&(!current.source||current.source==='1')){
-      const slots=await padsense.xinputSlots();if(slots.length===1){const r=controllerProfile.apply(systemId,sc.emulator,{...current.profile,slot:slots[0]},{onlyEmpty:true});if(!r.skipped)log('Automatic controller profile:',r.device,systemId);}
+      const snap=await padwatch.controllerSnapshot(),probe=snap.ok?null:await padsense.probeXInput();const {slots}=padsense.combineControllers(snap,probe,[]);if(slots.length===1){const r=controllerProfile.apply(systemId,sc.emulator,{...current.profile,slot:slots[0]},{onlyEmpty:true});if(!r.skipped)log('Automatic controller profile:',r.device,systemId);}
     }}catch(e){log('Automatic controller profile skipped:',e.message);}
   }
   await setupPending(sc.emulator); // (beta.7) Set up for me, waiting for this emulator's settings file (made by its first run)

@@ -209,6 +209,9 @@ const ONE_OF = { openInto: ['last', 'home', 'museum'], clock: ['full', 'time', '
 function sanitize(cfg) {
   if (!isObj(cfg) || !isObj(cfg.ui)) return cfg;
   const ui = cfg.ui, d = defaults().ui;
+  // normalize() calls sanitize directly, not the legacy loader migration.
+  if (ui.theme === 'tome') ui.theme = 'midnight';
+  if (ui.themeDay === 'tome') ui.themeDay = 'midnight';
   // per-game emulator overrides: plain paths only, a sane number of them
   // (beta.5: title = the name the player gave it) (beta.12: status = Details' Status, one of GAME_STATUS)
   // (beta.14: trailer = Details' Change trailer: 'ss', 'none' or 'yt:<YouTube id>')
