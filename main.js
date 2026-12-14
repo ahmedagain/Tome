@@ -63,6 +63,7 @@ const kyty = require('./main/kyty'); // PS5: Kyty's launch settings and the Kyty
 const addons = require('./main/addons');
 const folderMods = require('./main/folder-mods');
 const saveBackups = require('./main/save-backups');
+const nativeRecomp = require('./main/native-recomp');
 const nx2 = require('./main/nx2'); // Switch 2: unpacked games and their newest update
 const wiimote = require('./main/wiimote'); // the Wii remote on the shelf (through a DolphinBar)
 const padsense = require('./main/padsense'); // which real controllers are plugged in (button prompts)
@@ -346,6 +347,7 @@ function fileUrl(p) { if (!p) return null; const v = artVer.get(path.resolve(p).
 // A game file named by the screen must be one the scanner could have found: inside one of that system's games folders.
 function gameFile(systemId, file) {
   const sc = cfg.systems[systemId]; if (!sc) throw new Error('Unknown system.');
+  if(nativeRecomp.registered(cfg.games,systemId,String(file)))return {sc,file:String(file)};
   const f = path.resolve(String(file || '')).toLowerCase();
   if (!(sc.romDirs || []).some(d => paths.inDir(f, d)) && !paths.inDir(f, rommDir(systemId))) throw new Error('That game is not in a games folder.'); // (beta.12: or RomM's download folder for a console with none)
   return { sc, file: String(file) };
@@ -779,7 +781,8 @@ async function buildLibrary() {
     const sc = cfg.systems[def.id];
     if (!sc || !sc.enabled) continue;
     await new Promise(r => setImmediate(r)); // let covers and IPC through between shelves: a big folder scan shouldn't freeze everything
-    if (!sc.emulator && !(sc.romDirs || []).length) continue;
+    const recompEntries=nativeRecomp.entries(cfg.games,def.id);
+    if (!sc.emulator && !(sc.romDirs || []).length && !recompEntries.length) continue;
     markEvent('scan ' + def.id); // (beta.9) the freeze watch names the console being scanned (these showed up as "start")
     if (def.id === 'x360') { let t; try { await Promise.race([x360.ensureDb(), new Promise(r => { t = setTimeout(r, 15000); })]); } catch {} finally { clearTimeout(t); } }
     // (beta.10) the folders read with fs.promises (a games folder on a NAS held the whole app up: no pictures, no input),
@@ -788,6 +791,8 @@ async function buildLibrary() {
     for (const g of await scanSystemAsync(def, sc)) { if (Date.now() - t0 > 25) { await new Promise(r => setImmediate(r)); t0 = Date.now(); }
       games.push({ ...g, info: moreShotsInfo(def.id, g, covers.gameInfo(def.id, g.title)), manualMiss: manualMiss(def.id, g), art: { front: fileUrl(g.art.front), hero: fileUrl(g.art.hero), back: fileUrl(g.art.back), madeBack: g.art.madeBack || undefined, spine: fileUrl(g.art.spine), madeSpine: g.art.madeSpine || undefined, disc: fileUrl(g.art.disc), manual: def.id === 'wiiu' ? await withCoverAsync(def.id, g, (g.art.manual || []).map(fileUrl)) /* (beta.10: async) */ : (g.art.manual || []).map(fileUrl), manualPdf: fileUrl(g.art.manualPdf) } }); }
     // (beta.7) arcade zips are named from FinalBurn Neo's list: fetched once in the background, then the shelf refreshes
+    for(const g of recompEntries){if(!games.some(x=>x.id===g.id))games.push({...g,info:covers.gameInfo(def.id,g.title),art:{front:null,back:null,spine:null,disc:null,manual:[]}})}
+    games.sort((a,b)=>a.title.localeCompare(b.title,undefined,{numeric:true,sensitivity:'base'}));
     for (const g of rommGames(def.id, games)) games.push(g); // (beta.12) this console's RomM games not on this PC yet
     if (games.length && arcadenames.SYSTEMS.has(def.id) && !arcadenames.ready()) arcadenames.fetchNames().then(ok => { if (ok && alive()) win.webContents.send('library:changed', { arcade: 1 }); });
     shelves.push({ id: def.id, kind: 'console', name: def.name, emulatorName: def.emulatorName, hasEmulator: !!sc.emulator && paths.isFile(emuPath(sc.emulator)) /* (1.82) an uninstalled one gets no Open tile */, emulator: sc.emulator, emulatorIcon: fileUrl(await iconQuick(sc.emulator)), gameArgs: sc.gameArgs, bootOnLaunch: sc.bootOnLaunch !== false, useIpl: def.id === 'gc' && !!sc.useIpl, insertAnim: sc.insertAnim !== false, games });
@@ -1076,7 +1081,7 @@ handle('library:cached', async () => { try { return consoleLibrary(JSON.parse(aw
 // (beta.14) …or a picture was put in place after it started reading the folders (libGen, artBump): then too. One that hasn't
 // started yet (waiting for the one before it) will see the picture, so it's shared
 let scanning = null, scanCfg = null, scanGen = -1, scanWaits = false, lastLib = null; // lastLib: the shelves of the last scan (Art Studio's game counts)
-const scanSig = () => { try { return JSON.stringify([cfg.systems, cfg.ui && cfg.ui.artLibrary]); } catch { return String(Math.random()); } };
+const scanSig = () => { try { return JSON.stringify([cfg.systems, cfg.ui && cfg.ui.artLibrary,Object.entries(cfg.games||{}).filter(([,g])=>g.recomp)]); } catch { return String(Math.random()); } };
 const scanOnce = () => {
   if (scanning && scanCfg === scanSig() && (scanWaits || scanGen === libGen)) return scanning;
   const prev = scanning || Promise.resolve();
@@ -1643,6 +1648,15 @@ handle('game:saves',async ({id,title}={})=>{
   }return {ok:changed,games:cfg.games};}finally{modsDialogOpen=false;}
 });
 
+handle('game:addRecomp',async ()=>{
+  busyCheck();if(cfg.ui.kid&&cfg.ui.kid.on&&cfg.ui.kid.pin)throw Error('Adding games is disabled in Kid mode.');
+  const parent=alive()?win:undefined,defs=nativeRecomp.supported.map(id=>CONSOLES.find(d=>d.id===id)).filter(Boolean);modsDialogOpen=true;
+  try{const pick=await dialog.showMessageBox(parent,{title:'Tome — Add native recompilation',message:'Choose the original game’s console',detail:'Select a trusted, already-built native recompilation. Tome does not download or provide game files.',buttons:[...defs.map(d=>d.name),'Cancel'],defaultId:defs.length,cancelId:defs.length,noLink:true});const def=defs[pick.response];if(!def)return {ok:false};
+  const result=await openDialog(parent,{title:'Select the native recompilation executable',properties:['openFile'],...(process.platform==='win32'?{filters:[{name:'Native Windows executable',extensions:['exe']}]}:{})});if(result.canceled||!result.filePaths[0])return {ok:false};const file=result.filePaths[0];nativeRecomp.executable(file);
+  const confirm=await dialog.showMessageBox(parent,{type:'warning',title:'Trust this native program?',message:path.basename(file),detail:'Tome will run this program with your user permissions. Only register executables obtained from a trusted source. '+file,buttons:['Add game','Cancel'],defaultId:1,cancelId:1});if(confirm.response!==0)return {ok:false};
+  if(launching||launcher.isRunning()||updateflow.blocksLaunch())throw Error('Close the running game first.');const id=def.id+':'+file,games={...(cfg.games||{})},old=games[id]||{};games[id]={...old,recomp:true,recompAdded:old.recompAdded||Date.now(),title:old.title||path.basename(path.dirname(file))};applyCfg({...cfg,games,systems:{...cfg.systems,[def.id]:{...cfg.systems[def.id],enabled:true}}});libGen++;if(alive())win.webContents.send('library:changed',{recomp:1});return {ok:true,games:cfg.games};
+  }finally{modsDialogOpen=false}
+});
 handle('game:mods',async ({id,title}={})=>{
   const check=()=>{if(updateflow.blocksLaunch())throw Error('Tome is restarting to update.');if(launching||launcher.isRunning())throw Error('Close the game before managing mods.');if(cfg.ui.kid&&cfg.ui.kid.on&&cfg.ui.kid.pin)throw Error('Mods are disabled in Kid mode.');};
   check();if(modsDialogOpen)throw Error('The mod manager is already open.');
@@ -1773,6 +1787,7 @@ handle('sw2:builds', async ({ file }) => {
 handle('launch:game', async ({ systemId, file, emulator }) => {
   busyCheck();
   let { sc } = gameFile(systemId, file);
+  if(nativeRecomp.registered(cfg.games,systemId,file)){nativeRecomp.executable(file);launching=true;coversForGame();try{return await launchNativeRecomp(systemId,file)}finally{launching=false}}
   // Switch 2: the build chosen at Play (only one of the listed builds), remembered as this game's first offer next time
   if (systemId === 'sw2' && emulator) {
     const b = (await sw2BuildList(file)).find(x => path.resolve(x.exe).toLowerCase() === path.resolve(emulator).toLowerCase());
@@ -1812,6 +1827,12 @@ function retroCore(exe, core) {
   }
   for (const d of dirs) { const f = path.join(d, core + '_libretro.dll'); if (paths.isFile(f)) return f; }
   return null;
+}
+async function launchNativeRecomp(systemId,file){
+  await taskbarHide();let r;try{r=launcher.launchGame({emulator:file,gameArgs:''},'',onExit)}catch(e){taskbarShow('the game did not start');throw e}
+  runKind='game';pendingPower=null;launcher.setRunningName(gameTitleOf(systemId,file));lastLaunch={systemId,at:Date.now(),rom:'',exe:file,windowReady:false};historyStart(systemId+':'+file);
+  const def=CONSOLES.find(c=>c.id===systemId);if(cfg.ui.homeMenu!==false)homemenu.begin({systemId,exe:file,systemName:def?.name||systemId,file});
+  if(linux.isLinux)linuxpad.begin(()=>closeGame());watchPad({appPid:r.pid,home:true});return {...r,cover:coverWhileStarting(4)};
 }
 async function launchGameNow(systemId, file, sc) {
   if (systemId === 'ps4' && /\.pkg$/i.test(file)) throw new Error('This PS4 game is still a .pkg package, which shadPS4 can\'t run. Extract it to a folder first (current shadPS4 builds no longer install packages themselves) with a PKG extractor such as PKG Editor or the ShadPS4Plus pkg_extractor, into a folder inside your PS4 games folder. Once that folder has an eboot.bin in it, the game shows up here as installed.');

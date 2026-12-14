@@ -228,6 +228,7 @@ $("homePrev").onclick=()=>homePage(-1);$("homeNext").onclick=()=>homePage(1);
 $("homeViewToggle").onclick=()=>{setInput("pointer");homeToggleView()};
 $("homeSearch").onclick=()=>{if(homeBrowse()&&window.BS_FIND)BS_FIND.open("pointer")};
 $("homeAdd").onclick=()=>{if(homeBrowse())Setup.open()};
+$("homeRecomp").onclick=async()=>{if(!homeBrowse()||!api.addRecomp||kidBlock())return;try{const r=await api.addRecomp();if(r&&r.games&&cfgInfo)cfgInfo.config.games=r.games;if(r&&r.ok)toast("Native recompilation added")}catch(e){toast(String(e&&e.message||e))}};
 $("homeInspect").onclick=()=>{if(homeBrowse())openInspect()};
 $("homeFavorite").onclick=()=>{if(homeBrowse()&&curGame())toggleFav()};
 $("homePreviewPlay").onclick=()=>play();$("homePreviewDetails").onclick=()=>openDetails();$("homePreviewSetup").onclick=()=>Setup.open();
@@ -434,7 +435,7 @@ function homeGrid(){
   const g=curGame(),items=HOME.items,view=homeView(),span=view==="grid"?HOME_PAGE:HOME_CAROUSEL;
   const start=view==="grid"?Math.floor(sel/span)*span:Math.max(0,Math.min(sel-Math.floor(span/2),items.length-span));
   const grid=$("homeGrid"),end=Math.min(start+span,items.length);
-  host.dataset.view=view;
+  host.dataset.view=view;$("homeRecomp").hidden=!api.addRecomp||kidOn();
   $("homeViewToggle").textContent=view==="grid"?"Carousel":"Grid";
   $("homeViewToggle").setAttribute("aria-pressed",String(view==="grid"));
   const visible=items.slice(start,end);
@@ -1520,7 +1521,7 @@ function closeDetails(silent){if(mode!=="details")return;dMenuClose(true);ASND.o
 // (the shelf's emulator, as before), or null for Back.
 let bp=null,nextBuild=null;
 // (Settings → Switch 2 → Build set to one build (askBuild false): Play starts in it, or in the game's own Details choice)
-const needsBuild=(g,s)=>!!(g&&s&&g.kind==="rom"&&s.id==="sw2"&&api.sw2Builds&&!(nextBuild&&nextBuild.id===g.id)&&!(cfgInfo&&((cfgInfo.config.systems||{}).sw2||{}).askBuild===false));
+const needsBuild=(g,s)=>!!(g&&s&&g.kind==="rom"&&!g.recomp&&s.id==="sw2"&&api.sw2Builds&&!(nextBuild&&nextBuild.id===g.id)&&!(cfgInfo&&((cfgInfo.config.systems||{}).sw2||{}).askBuild===false));
 async function pickBuild(g){
   let r=null;try{r=await api.sw2Builds(g.file)}catch{}
   if(!r||!r.builds||!r.builds.length)return "";
@@ -1661,6 +1662,7 @@ function play(){
   const s=cur().col||shelfFor(g)!==cur()?(g._sh||shelfFor(g)):cur(); // (beta.10) on a collection shelf: the game's own console (build picker, boot video and slide, its name). (beta.14) A game added to another shelf (+ Add to…) too
   // Switch 2: which build first (before the boot slide starts); Back on the list leaves you on the shelf
   if(needsBuild(g,s)){pickBuild(g).then(exe=>{if(exe==null)return;nextBuild={id:g.id,exe};play()});return}
+  if(g.recomp){if(g.missingFiles){toast("Native executable is missing. Reconnect its drive or restore the file.");return}launchNow(g);return}
   if(g.kind==="rom"&&biosWarn(s))return; // (beta.14) a BIOS this console can't start without is missing: a card first (Play anyway goes on)
   const boot=g.kind==="rom"&&s.bootOnLaunch&&!s.useIpl,vid=boot&&!!(themes[s.id]||{}).boot;
   // your boot video (Customize) plays first when this console has one and its switch is on; otherwise the boot slide
@@ -2290,6 +2292,7 @@ async function launchNow(g,underInsert){padAtSteam=false; /* (beta.12) only the 
     else if(g.kind==="steam"){showLaunch("Starting through Steam",g.title,`steam://rungameid/${g.appid}`);await wait(650);if(mode!=="launch"||!launchCtx||launchCtx.g!==g)return; /* backed out during the fade */padAtSteam=inputMode==="pad"||!!window.__padAtSteamTest;const r=await api.launchSteam(g.appid);if(api.historyTouch)api.historyTouch(g.id).catch(()=>{});if(r&&r.watching){watchStarted(g,r,"Steam");return} /* (beta.12: Seamless play watches it) */
       clearTimeout(launchTimer);launchTimer=setTimeout(()=>note(["Running through Steam. Press ",{b:btnWord("back")}," or ",{b:"Esc"}," to return to the shelf."]),1800);return}
     else if(g.kind==="app"){showLaunch("Opening app",g.title,quote(g.path));await wait(650);const r=await api.launchApp(g.appId,g.link);sendHomeMeta(g);if(r&&r.cover){const bar=$("launch").querySelector(".l-bar i");bar.style.animation="none";void bar.offsetWidth;bar.style.animation=`load ${Math.min(r.cover,8)}s cubic-bezier(.5,0,.2,1) forwards`}}
+    else if(g.recomp){showLaunch("Starting native recompilation",g.title,quote(g.file));await wait(650);if(mode!=="launch"||!launchCtx||launchCtx.g!==g)return;await api.launchGame(s.id,g.file);sendHomeMeta(g)}
     else if(g.kind==="emulator"){showLaunch(`Opening ${s.emulatorName}`,"Emulator settings",quote(s.emulator));await wait(650);await api.launchEmulator(s.id)}
     else{showLaunch(`Starting ${s.emulatorName}`,g.title,`${quote(emu||s.emulator)} ${argsPreview(s.gameArgs,g.file)}`);await wait(ANDROID?(underInsert?Math.max(260,insertSeatAt-performance.now()):260):underInsert?Math.max(650,insertSeatAt-performance.now()):650); /* (beta.12, Android: the emulator covers the screen as it starts, so the slide isn't waited on: about 0.4 s sooner into every game) */launchCloud=!!(g.romm&&g.romm.cloud);let r;try{r=await (emu?api.launchGame(s.id,g.file,emu):api.launchGame(s.id,g.file))}finally{launchCloud=false}sendHomeMeta(g); /* (beta.12) launchCloud: a RomM game downloading first, B stops it */if(underInsert){clearTimeout(insertT);insProgress(r&&r.cover)} /* the insert screen stays, with a progress line, until the game's window is up */if(r&&r.cover){const bar=$("launch").querySelector(".l-bar i");bar.style.animation="none";void bar.offsetWidth;bar.style.animation=`load ${r.cover}s linear forwards`}}
     if(runningKind==="error")return;
