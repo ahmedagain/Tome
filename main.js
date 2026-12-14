@@ -60,6 +60,7 @@ const addgames = require('./main/addgames'); // (beta.7) Add games: several at o
 const x360 = require('./main/x360');
 const n3ds = require('./main/n3ds');
 const kyty = require('./main/kyty'); // PS5: Kyty's launch settings and the KytyJets preset
+const addons = require('./main/addons');
 const nx2 = require('./main/nx2'); // Switch 2: unpacked games and their newest update
 const wiimote = require('./main/wiimote'); // the Wii remote on the shelf (through a DolphinBar)
 const padsense = require('./main/padsense'); // which real controllers are plugged in (button prompts)
@@ -379,7 +380,7 @@ function createWindow() {
       if (checking || finished || smokeWindow.isDestroyed() || smokeWindow.webContents.isLoading()) return;
       checking = true;
       try {
-        const status = await smokeWindow.webContents.executeJavaScript("({ title: document.title, bridge: !!window.boxshelf, setup: document.getElementById('setup')?.getAttribute('aria-hidden') === 'false', shelf: !!document.getElementById('scene'), splashGone: !document.getElementById('splash'), theme: document.body.classList.contains('theme-tome'), brand: !!document.querySelector('.su-brand')?.textContent.includes('Tome') })");
+        const status = await smokeWindow.webContents.executeJavaScript("({ title: document.title, bridge: !!window.boxshelf, setup: document.getElementById('setup')?.getAttribute('aria-hidden') === 'false', shelf: !!document.getElementById('scene'), splashGone: !document.getElementById('splash'), theme: document.body.classList.contains('theme-midnight'), brand: !!document.querySelector('.su-brand')?.textContent.includes('Tome') })");
         if (status.title === 'Tome' && status.bridge && status.setup && status.shelf && status.splashGone && status.theme && status.brand) {
           status.session = await require('./main/session-smoke').run({
             app, BrowserWindow, launcher, padwatch, homemenu, watchPad, stepAside, stepIn,
@@ -1613,6 +1614,39 @@ function emuMadeFor(exe, titleId) {
   return ['custom_configs', path.join('user-files', 'custom_configs'), path.join('user', 'custom_configs')].some(k => paths.isFile(path.join(d, k, titleId + '.json')));
 }
 function titleIdOf(systemId, file) { try { if (systemId === 'ps5') { const id = kyty.titleId(file); if (id) return id; } if (systemId === 'sw2') return nx2.titleId(file); /* (PS5: the game's own param.json; a folder's name can carry another region's id) */ const m = /\b([A-Z]{4}\d{5})\b/.exec(file); if (m) return m[1]; if (systemId === 'ps4') { const sfo = path.join(path.dirname(file), 'sce_sys', 'param.sfo'); const b = fs.readFileSync(sfo); const t = /([A-Z]{4}\d{5})/.exec(b.toString('latin1')); if (t) return t[1]; } } catch {} return ''; }
+handle('game:addons', async ({id}={})=>{
+  const m=/^([a-z0-9]+):(.+)$/i.exec(String(id||'')),def=m&&CONSOLES.find(c=>c.id===m[1]);
+  if(!def)throw Error('Only console games can link add-ons.');
+  const {sc,file}=gameFile(def.id,m[2]);
+  const key=def.id+':'+file, parent=alive()?win:undefined;
+  const current=()=>({...((cfg.games||{})[key]||{})});
+  const o=current(), exe=emuPath(gameEmuOverride(def.id,file)||sc.emulator);
+  const inv=addons.inventory(def.id,o.addonsFolder), direct=def.id==='sw2'&&/(^|[\\/])exefs[\\/]main$/i.test(file);
+  const buttons=['Link add-ons folder…'], actions=['link'];
+  if(o.addonsFolder){buttons.push('Open linked folder');actions.push('open');buttons.push('Unlink add-ons');actions.push('unlink');}
+  if(exe&&paths.isFile(exe)){buttons.push('Open emulator to install');actions.push('native');}
+  if(direct){buttons.push('Link full extracted update…');actions.push('update');if(o.updateFolder){buttons.push('Unlink extracted update');actions.push('clearUpdate');}}
+  buttons.push('Cancel');actions.push('cancel');
+  const detail=(o.addonsFolder?o.addonsFolder+'\n'+(inv.exists?inv.count+' candidate package(s)'+(inv.limited?' (scan limited)':''):'Folder missing'):'No add-ons folder linked.')+
+    (inv.files.length?'\n'+inv.files.slice(0,5).join('\n'):'')+(o.updateFolder?'\nExtracted update: '+o.updateFolder:'')+
+    '\n\nLinking a folder does NOT install DLC. '+addons.instructions(def.id,exe)+'\nUse files for this exact game/region. Tome does not delete or modify your DLC packages.';
+  const res=await dialog.showMessageBox(parent,{type:'info',title:'Game add-ons and updates',message:'Add-ons & DLC',detail,buttons,defaultId:0,cancelId:buttons.length-1,noLink:true});
+  const act=actions[res.response]||'cancel';
+  if(act==='cancel')return {ok:false,games:cfg.games};
+  if(act==='open'){if(!inv.exists)throw Error('The linked folder is missing. Choose it again.');const error=await shell.openPath(o.addonsFolder);if(error)throw Error(error);return {ok:false,games:cfg.games};}
+  if(act==='native'){busyCheck();await openNativeControllerSettings({systemId:def.id,exe});return {ok:true,native:true,games:cfg.games};}
+  let patch={};
+  if(act==='link'||act==='update'){
+    const pick=await openDialog(parent,{title:act==='update'?'Select complete extracted update (exefs and romfs)':'Select this game’s DLC / add-ons folder',defaultPath:act==='update'?o.updateFolder:o.addonsFolder,properties:['openDirectory']});
+    if(pick.canceled||!pick.filePaths[0])return {ok:false,games:cfg.games};
+    const folder=addons.clean(pick.filePaths[0]);if(!folder||!fs.statSync(folder).isDirectory())throw Error('Choose an existing folder.');
+    if(act==='update'&&!addons.extractedUpdate(file,folder))throw Error('A complete extracted update with the same readable program ID is required. Use the emulator to install other packages.');
+    patch[act==='update'?'updateFolder':'addonsFolder']=folder;
+  }else patch[act==='clearUpdate'?'updateFolder':'addonsFolder']='';
+  const games={...(cfg.games||{})},v={...current(),...patch};for(const k of ['addonsFolder','updateFolder'])if(!v[k])delete v[k];
+  if(Object.keys(v).length)games[key]=v;else delete games[key];applyCfg({...cfg,games});
+  return {ok:true,games:cfg.games};
+});
 handle('game:emulator', async ({ id }) => {
   const m = /^([a-z0-9]+):(.+)$/i.exec(String(id || '')), def = m && CONSOLES.find(c => c.id === m[1]);
   if (!def) throw new Error('Only console games can have their own emulator.');
@@ -1747,7 +1781,7 @@ async function launchGameNow(systemId, file, sc) {
   emucfg.beforeLaunch(systemId, sc.emulator, { quitCombo: cfg.ui.quitCombo === false ? null : (cfg.ui.quitComboKeys || 'l3+r3') }); extra.push(...emucfg.launchArgs(systemId, sc.emulator)); // Dolphin: borderless + no stop question for this run only
   // 3DS .cia: installed into Azahar the first time (the boot slide shows how far), then the installed copy is booted
   let rom = systemId === 'n3ds' ? await n3ds.bootFile(file, sc.emulator, t => { if (alive()) win.webContents.send('launch:status', String(t)); }) : file;
-  if (systemId === 'sw2') { rom = nx2.bootFile(file); log('Switch 2 launch:', path.basename(nx2.gameRoot(file)), rom !== file ? '(newest update)' : ''); } // (an unpacked game: its newest update's exefs\main)
+  if (systemId === 'sw2') { rom = nx2.bootFile(file); const linked=(cfg.games[systemId+':'+file]||{}).updateFolder;if(linked){const updated=addons.extractedUpdate(file,linked);if(!updated)throw Error('The linked extracted update is missing or no longer matches this game. Relink or unlink it in Add-ons & DLC.');rom=updated;} log('Switch 2 launch:', path.basename(nx2.gameRoot(file)), rom !== file ? '(newest update)' : ''); } // (an unpacked game: its newest update's exefs\main)
   // PS5 (Kyty): the game's folder, with the Kyty launcher's settings, the game's patch file and the build's preset
   let env = null;
   // (PS5: Settings pointed at Kyty's launcher: the game itself starts in kyty_emulator.exe beside it; no emulator there = the launcher)
