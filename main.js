@@ -50,6 +50,7 @@ const archive = require('./main/archive');
 const padwatch = require('./main/padwatch');
 const homemenu = require('./main/homemenu');
 const emucfg = require('./main/emucfg');
+const controllerProfile = require('./main/controller-profile');
 const emusetup = require('./main/emusetup'); // (beta.7) Set up for me
 const emudownload = require('./main/emudownload');
 const racores = require('./main/racores'); // (beta.7) RetroArch cores downloaded, BIOS files checked
@@ -618,9 +619,8 @@ function coverWhileStarting(seconds) {
     // usually the taskbar, which then showed over the fullscreen game until a click). The helper keeps the game in front
     // for a few seconds if the taskbar or desktop still ends up active; again a moment later in case its game window
     // appeared after the first one
-    padwatch.front();
-    // step aside without the minimize animation (the game is already fullscreen behind us); bringBack shows us again
-    stepAside(); seamless.mark('cover down');
+    // step aside before requesting focus, so Tome cannot keep keyboard/controller focus. (the game is already fullscreen behind us); bringBack shows us again
+    stepAside(); if(!homemenu.isOpen())padwatch.front(); seamless.mark('cover down');
     homemenu.ready(); setTimeout(() => { if (launcher.isRunning()) { if (!homemenu.isOpen()) padwatch.front(); homemenu.raise(); } }, 1500);
     }, 300);
   };
@@ -647,7 +647,7 @@ function watchPad(opts) {
   try { if (alive()) { const b = win.getNativeWindowHandle(); padwatch.setSelf(b.length >= 8 ? b.readBigUInt64LE(0).toString() : String(b.readUInt32LE(0))); } } catch {}
   const home = cfg.ui.homeMenu !== false && !!opts.home;
   sessionShortcut(home && !!opts.appPid);
-  if (cfg.ui.quitCombo === false && !(opts.mouse || opts.fullscreenKey || home)) return;
+  if (cfg.ui.quitCombo === false && !(opts.appPid || opts.mouse || opts.fullscreenKey || home)) return;
   // with the quit combo turned off, use a mask no pad can press so only the other duties remain
   const combo = cfg.ui.quitCombo === false ? null : (cfg.ui.quitComboKeys || 'l3+r3');
   padwatch.start(combo || 'none', 900, () => { log('Quit combo: closing', launcher.isRunning() ? 'emulator' : 'nothing'); if (launcher.isRunning()) coverForQuit(); closeGame(); },
@@ -685,12 +685,40 @@ function onExit(info) {
     setTimeout(() => ra.recent(since).then(list => { if (list.length && alive()) win.webContents.send('ra:unlocks', list); }).catch(e => log('RA recent', e.message)), 4000);
   }
   lastLaunch = null;
+  const ctl=pendingController;pendingController=null;
   clearTimeout(coverTimer); coverTimer = null;
   bringBack(); if (cfg.ui.homeMenu === false) focusOnlyHelper();
   // (beta.6) the taskbar comes back once the shelf has the focus again (bringBack)
   if (alive()) win.webContents.send('run:exited', info);
   if (pendingPower) { const p = pendingPower; pendingPower = null; if (Date.now() - p.at < 20000) { setTimeout(() => powerAction(p.kind), 800); setTimeout(() => { if (alive() && !launcher.isRunning()) watchShelf(); }, 15000); return; } /* a cancelled shutdown still needs Guide back */ log('Power: dropped a stale', p.kind); } // a game that took ages to close: don't shut the PC down out of the blue later
+  if(ctl){
+    if(ctl.profile){
+      try {controllerProfile.apply(ctl.systemId,ctl.exe,ctl.profile);log('Controller profile saved:',path.basename(ctl.exe));if(alive())win.webContents.send('app:notice','Controller mapping saved. Launch the game again to use it.');}
+      catch(e){log('Controller profile failed:',e.message);if(alive())win.webContents.send('app:notice','Controller mapping could not be saved: '+e.message);}
+    }else{
+      // Open the actual emulator used by this game, without its ROM or fullscreen arguments.
+      setTimeout(()=>openNativeControllerSettings(ctl).catch(e=>{log('Native controller settings:',e.message);if(alive())win.webContents.send('app:notice','Could not open emulator settings: '+e.message);watchShelf();}),750);
+      return;
+    }
+  }
   setTimeout(watchShelf, 1500);
+}
+async function openNativeControllerSettings(ctl){
+  if(!alive()||launching||launcher.isRunning())return;
+  let exe=ctl.exe;
+  if(ctl.systemId==='ps5'){const ui=['kyty_launcher.exe','launcher.exe'].map(n=>path.join(path.dirname(exe),n)).find(paths.isFile);if(ui)exe=ui;}
+  if(!paths.isFile(exe))throw Error('Emulator no longer exists.');
+  launching=true;
+  try{
+    if(/dolphin/i.test(path.basename(exe)))await wiimote.pause();
+    taskbarShow('native controller settings');
+    const r=launcher.launchEmulator({emulator:exe,emulatorArgs:''},onExit);
+    runKind='emulator';pendingPower=null;
+    win.setAlwaysOnTop(false);stepAside();
+    watchPad({appPid:r.pid,home:false});padwatch.front();
+    const opt=lastPadOpts;setTimeout(()=>{if(launcher.isRunning()&&lastPadOpts===opt)padwatch.front();},1500);
+    log('Native controller configuration:',path.basename(exe));
+  }catch(e){wiimote.resume();bringBack();throw e;}finally{launching=false;}
 }
 // ---------- (beta.12) Seamless play: what main/seamless.js needs from here ----------
 // the latest the loading cover waits, from now (a watched game's process has just appeared: its window gets this long)
@@ -774,6 +802,19 @@ customThemes.init({ root: path.join(paths.appRoot(), 'Custom themes'), cache: pa
 homemenu.init({ padwatch, log, getWin: () => (alive() ? win : null), getUi: () => cfg.ui, getSound: () => ({ enabled: cfg.ui.sound !== false, theme: cfg.ui.soundTheme || 'aero', volume: cfg.ui.volume == null ? .7 : cfg.ui.volume, boot: cfg.ui.bootSound || 'chime' }),
   // quit the game; with a power action, run it once the emulator has really exited (onExit)
   onQuit: then => { log('Home menu: quit'); pendingPower = then ? { kind: then, at: Date.now() } : null; coverForQuit(); closeGame(); },
+  controllerInfo: async (meta, requested) => {
+    if(process.platform!=='win32'||!launcher.isRunning()||!meta.file||!meta.exe||!paths.isFile(meta.exe))return null;
+    const supported=controllerProfile.supported(meta.systemId,meta.exe);
+    if(requested!==undefined){if(!supported)throw Error('Use native controller settings for this emulator.');const p=controllerProfile.normalize(requested);if(!(await padsense.xinputSlots()).includes(p.slot))throw Error('That XInput controller is no longer connected.');return {profile:p};}
+    const slots=await padsense.xinputSlots();
+    let config=null;try{if(supported)config=controllerProfile.current(meta.systemId,meta.exe);}catch(e){log('Controller config read:',e.message);}
+    return {supported:!!config,slots,config,system:meta.systemId,emulator:path.basename(meta.exe)};
+  },
+  onController: (meta,profile) => {
+    if(!launcher.isRunning()||!meta.file||!paths.isFile(meta.exe))return;
+    pendingController={systemId:meta.systemId,exe:meta.exe,profile};
+    pendingPower=null;coverForQuit();closeGame();
+  },
   onPower: kind => powerAction(kind),
   onShelf: action => {
     // power actions: hand the shelf back first, so after waking (or a cancelled shutdown) it takes input again
@@ -793,7 +834,7 @@ seamless.init({ cfg: () => cfg, log, platform: process.platform, runningName: ()
   historyTrack: id => historyTrack(id), gaveUp: () => watchGaveUp() });
 launcher.setEventHook(what => seamless.mark(what)); // (the launch timeline: when the game's process started)
 // Sleep / Restart / Shut down the PC from the couch
-let pendingPower = null, lastPadOpts = null, runKind = null;
+let pendingPower = null, lastPadOpts = null, runKind = null, pendingController = null;
 // Media apps close at once (and some only hide to the tray): force them sooner than emulators, which may be saving
 function closeGame() { return launcher.closeRunning(runKind === 'app' ? 2500 : 8000, pid => log('Quit: had to force-close', pid)); }
 // Interface size for TVs across the room (Settings → Display): the whole page is zoomed, layout scales with it
@@ -952,8 +993,9 @@ ipcMain.on('shelf:info', (e, i) => { if (i && typeof i === 'object') { shelfSumm
 ipcMain.on('shelf:openMenu', () => openShelfMenu(true));
 ipcMain.on('shelf:menuKey', (e, k) => { const map = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'ok', Escape: 'cancel', Backspace: 'cancel', Home: 'home' } /* keys mean select / back whichever face button confirms */; const b = map[k && k.key]; if (b) homemenu.button(b, !!k.down); });
 // the overlay reports the chosen action; the shelf adds what it knows about the game (title, cover, colour, prompts)
-const HOME_ACTIONS = ['resume', 'save', 'load', 'shot', 'quit', 'sleep', 'restart', 'shutdown', 'quitapp', 'shelfhome', 'museum', 'settings', 'desktop']; // (beta.12: desktop = Seamless play's Go to desktop)
+const HOME_ACTIONS = ['resume', 'save', 'load', 'shot', 'quit', 'sleep', 'restart', 'shutdown', 'quitapp', 'shelfhome', 'museum', 'settings', 'desktop', 'controllerapply', 'controllernative']; // (beta.12: desktop = Seamless play's Go to desktop)
 ipcMain.on('home:act', (e, a) => { if (homemenu.ownsSender(e.sender) && HOME_ACTIONS.includes(a)) Promise.resolve(homemenu.act(a)).catch(err=>log('home menu action:',err.message)); });
+ipcMain.handle('home:controller', (e, request) => homemenu.ownsSender(e.sender) ? homemenu.controls(request) : null);
 ipcMain.handle('home:preferences', (e, patch) => homemenu.ownsSender(e.sender) ? homemenu.preferences(patch) : null);
 ipcMain.on('home:meta', (e, m) => { if (!m || typeof m !== 'object') return; const str = v => typeof v === 'string' ? v.slice(0, 4000000) : undefined;
   homemenu.setMeta({ title: str(m.title), cover: str(m.cover), accent: /^#[0-9a-f]{3,8}$/i.test(m.accent || '') ? m.accent : undefined, glyphs: glyphsOf(m.glyphs), layout: cfg.ui.homeLayout === 'center' ? 'center' : 'side' }); });
@@ -1696,6 +1738,11 @@ async function launchGameNow(systemId, file, sc) {
   const extra = ipl ? ['-C', 'Dolphin.Core.SkipIPL=False'] : [];
   // Dolphin's warning pop-ups (e.g. "IPL file is not a known good dump") use its panic handlers.
   if (ipl && sc.hideDolphinWarnings) extra.push('-C', 'Dolphin.Interface.UsePanicHandlers=False');
+  if(process.platform==='win32'&&cfg.emuSetup.auto!==false&&controllerProfile.supported(systemId,sc.emulator)){
+    try{const current=controllerProfile.current(systemId,sc.emulator);if(current&&!current.configured&&!current.device&&(!current.source||current.source==='1')){
+      const slots=await padsense.xinputSlots();if(slots.length===1){const r=controllerProfile.apply(systemId,sc.emulator,{...current.profile,slot:slots[0]},{onlyEmpty:true});if(!r.skipped)log('Automatic controller profile:',r.device,systemId);}
+    }}catch(e){log('Automatic controller profile skipped:',e.message);}
+  }
   await setupPending(sc.emulator); // (beta.7) Set up for me, waiting for this emulator's settings file (made by its first run)
   emucfg.beforeLaunch(systemId, sc.emulator, { quitCombo: cfg.ui.quitCombo === false ? null : (cfg.ui.quitComboKeys || 'l3+r3') }); extra.push(...emucfg.launchArgs(systemId, sc.emulator)); // Dolphin: borderless + no stop question for this run only
   // 3DS .cia: installed into Azahar the first time (the boot slide shows how far), then the installed copy is booted

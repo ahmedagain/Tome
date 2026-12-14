@@ -39,7 +39,7 @@ jobs:
       - name: Branding and release regression tests
         run: node scripts/tome-regression-test.js
       - name: Application behavior regression tests
-        run: node --test tests/update-channel.test.js tests/emudownload.test.js tests/session.test.js tests/library.test.js
+        run: node --test tests/update-channel.test.js tests/emudownload.test.js tests/session.test.js tests/library.test.js tests/controller-profile.test.js
       - name: Compile native external game test fixture
         shell: pwsh
         run: |
@@ -153,9 +153,9 @@ jobs:
           set -euo pipefail
           version="$(node -p "require('./package.json').version")"
           [[ "$version" =~ ^(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)(-(alpha|beta|rc)[.][1-9][0-9]*)?$ ]]
-          # v1.1.1 is explicitly authorized as a numeric-version preview, not a stable release.
+          # Numeric-version previews 1.1.1 and 1.1.2 are not stable releases.
           # Other bare 1.x versions require separate stable-release approval.
-          if [[ "$version" != "1.1.1" && ! "$version" =~ ^0[.] && ! "$version" =~ -(alpha|beta|rc)[.][1-9][0-9]*$ ]]; then
+          if [[ "$version" != "1.1.1" && "$version" != "1.1.2" && ! "$version" =~ ^0[.] && ! "$version" =~ -(alpha|beta|rc)[.][1-9][0-9]*$ ]]; then
             echo "No preview publication for a final-version tag."
             exit 0
           fi

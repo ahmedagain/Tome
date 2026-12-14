@@ -41,6 +41,7 @@ function emulatorKind(systemId, exe) {
 function hotkeysFor(systemId, exe, overrides) { return Object.assign({}, HOTKEYS[emulatorKind(systemId, exe)], overrides || {}); }
 
 let win = null, padwatch = null, log = () => {}, onQuit = () => {}, onPower = () => {}, onShelf = () => {}, getSound = () => null, getUi = () => ({});
+let controllerInfo = async () => null, onController = () => false;
 let session = null; // { meta, keys, startedAt, open, paused }
 let shelf = null;   // the shelf version of the menu while it's open: { open: true }
 let hideT = null;
@@ -55,7 +56,7 @@ function uiExtras() { let u = {}; try { u = getUi() || {}; } catch {} return { c
 function ninExtras() { let u = {}; try { u = getUi() || {}; } catch {}
   if (!(padwatch && typeof padwatch.homeFromNintendo === 'function' && padwatch.homeFromNintendo())) return {};
   return u.confirmButton !== 'a' && u.confirmButton !== 'b' ? { confirmButton: 'b', glyphs: 'nintendo' } : { glyphs: 'nintendo' }; }
-function init(opts) { if (opts.getWin) getMainWin = opts.getWin; if (opts.getSound) getSound = opts.getSound; if (opts.getUi) getUi = opts.getUi; padwatch = opts.padwatch; log = opts.log || log; onQuit = opts.onQuit || onQuit; onPower = opts.onPower || onPower; onShelf = opts.onShelf || onShelf; hookWake(); }
+function init(opts) { if (opts.getWin) getMainWin = opts.getWin; if (opts.getSound) getSound = opts.getSound; if (opts.getUi) getUi = opts.getUi; padwatch = opts.padwatch; log = opts.log || log; onQuit = opts.onQuit || onQuit; onPower = opts.onPower || onPower; onShelf = opts.onShelf || onShelf; controllerInfo = opts.controllerInfo || controllerInfo; onController = opts.onController || onController; hookWake(); }
 // (Electron's power events only once the app is ready)
 let wakeHooked = false;
 function hookWake() { if (wakeHooked) return; wakeHooked = true; try { const { app, powerMonitor } = require('electron'); if (powerMonitor && app && typeof app.whenReady === 'function') app.whenReady().then(() => powerMonitor.on('resume', woke)).catch(() => {}); } catch {} }
@@ -112,6 +113,21 @@ function end() { session = null; shelf = null; padwatch && padwatch.setMenu(fals
 
 function actionsFor(k) { const a = ['resume', 'sessionsettings']; if (k.save) a.push('save'); if (k.load) a.push('load'); if (k.shot) a.push('shot'); a.push('power', 'quit'); return a; }
 function ownsSender(sender) { return !!(win && !win.isDestroyed() && win.webContents === sender); }
+async function controls(request) {
+  const s=session;
+  if(!s||!s.open||s.closing||!s.meta.exe||!s.meta.file||!request)return null;
+  if(request.mode==='status'){
+    const result=await controllerInfo(s.meta);
+    return session===s&&s.open?result:null;
+  }
+  if(request.mode==='prepare'){
+    const result=await controllerInfo(s.meta,request.profile);
+    if(session!==s||!s.open||!result||!result.profile)return null;
+    s.controllerProfile=result.profile;
+    return {ok:true};
+  }
+  return null;
+}
 function preferences(patch) {
   const s = session; if (!s || !s.open || !patch || typeof patch !== 'object') return null;
   if (patch.layout === 'side' || patch.layout === 'center') s.prefs.layout = patch.layout;
@@ -130,7 +146,7 @@ async function open() {
   // the menu comes up straight away; pausing happens alongside (it used to wait for the pause key first)
   padwatch.setMenu(true); showWin(); mouse(true); s.shownAt = Date.now(); if (overApp() || (s.ready && !k.pause)) takeFocus();
   const send = () => win && !win.isDestroyed() && session === s && win.webContents.send('home:open', { inGame: true, title: m.title, system: m.systemName, cover: m.cover, accent: m.accent, glyphs: m.glyphs, layout: m.layout,
-    startedAt: s.startedAt, actions: actionsFor(k), power: ['sleep', 'restart', 'shutdown'], canSave: !!k.save, slot: k.slot || 0, paused: s.paused, sound: getSound() || undefined, ...achOf(s), ...uiExtras(), ...ninExtras(), ...s.prefs, emulator: path.basename(m.exe || ''), pauseSupported: !!k.pause });
+    startedAt: s.startedAt, actions: actionsFor(k), power: ['sleep', 'restart', 'shutdown'], canSave: !!k.save, slot: k.slot || 0, paused: s.paused, sound: getSound() || undefined, ...achOf(s), ...uiExtras(), ...ninExtras(), ...s.prefs, emulator: path.basename(m.exe || ''), pauseSupported: !!k.pause, controllerSettings: !!m.file && !!m.exe });
   if (win.webContents.isLoading()) win.webContents.once('did-finish-load', send); else send();
   achCheck(s);
   if (!s.ready) { s.pausePending = true; log('home menu: open', m.title || '', '(game still starting: pauses when its window is up)'); return; }
@@ -202,13 +218,16 @@ const TOAST = { save: 'State saved', load: 'State loaded', shot: 'Screenshot sav
 async function act(action) {
   if (shelf && !(session && session.open)) { mouse(false); shelf = null; padwatch.setMenu(false); hideWinSoon(300); log('home menu (shelf):', action); onShelf(action); return; }
   const s = session;
-  if (!s || !s.open || s.closing || !['resume','save','load','shot','quit','restart','shutdown','sleep'].includes(action)) return;
+  if (!s || !s.open || s.closing || !['resume','save','load','shot','quit','restart','shutdown','sleep','controllerapply','controllernative'].includes(action)) return;
   if (['save','load','shot'].includes(action) && !s.keys[action]) return;
+  if(action==='controllerapply' && !s.controllerProfile) return;
+  if(action==='controllernative' && (!s.meta.file||!s.meta.exe)) return;
   mouse(false); s.closing = true; s.open = false; padwatch.setMenu(false);
   // Keep the same session through async key delivery; a late callback must never touch the next game. // back to the app behind (quitting closes it anyway; after Sleep the app must have it again on waking, not the hidden menu)
   const k = s.keys, keys = [];
   if (s.pauseTask) { try { await s.pauseTask; } catch(e) { log('home menu pause:', e.message); } }
   if (session !== s) return;
+  if (action === 'controllerapply' || action === 'controllernative') { hideWinSoon(250); onController(s.meta,action==='controllerapply'?s.controllerProfile:null); return; }
   if (action === 'quit') { log('home menu: quit'); hideWinSoon(250); onQuit(); return; }
   // Restart / Shut down from a game: close it properly first; the power action runs once it has exited
   if (action === 'restart' || action === 'shutdown') { log('home menu:', action, '(closing the game first)'); hideWinSoon(250); onQuit(action); return; }
@@ -227,7 +246,8 @@ async function act(action) {
   else hideWinSoon(400);
   s.closing = false;
   giveBack(s);
+  setTimeout(()=>{if(session===s&&!s.open&&!s.closing)padwatch.front(overApp());},500);
   log('home menu:', action);
 }
 
-module.exports = { init, begin, setMeta, end, open, ready, raise, openShelf, isOpen, button, act, toggle, preferences, ownsSender, woke, achList, hotkeysFor, emulatorKind, HOTKEYS };
+module.exports = { init, begin, setMeta, end, open, ready, raise, openShelf, isOpen, button, act, toggle, preferences, controls, ownsSender, woke, achList, hotkeysFor, emulatorKind, HOTKEYS };

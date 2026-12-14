@@ -58,3 +58,10 @@ test('numeric 1.1.1 preview is explicit without exposing previews to stable buil
   assert.deepEqual(eligibleReleases(a,'1.1.1'),a);
   assert.deepEqual(eligibleReleases(a,'1.0.0'),a.slice(2));
 });
+
+test('v1.1.1 previews can see the v1.1.2 controller patch while stable excludes it',()=>{
+  const list=[{tag_name:'v1.1.2',prerelease:true},{tag_name:'v1.2.0',prerelease:false}];
+  assert.deepEqual(eligibleReleases(list,'1.1.1'),list);
+  assert.deepEqual(eligibleReleases(list,'1.1.0-alpha.1'),list);
+  assert.deepEqual(eligibleReleases(list,'1.0.0'),list.slice(1));
+});

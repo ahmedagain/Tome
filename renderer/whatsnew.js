@@ -6,6 +6,12 @@
 //   sections: [{ h, items: [[headline, more]] }] }; newest first.
 window.BS_WHATSNEW = [
   {
+    tome: true, version: '1.1.2', title: 'Tome v1.1.2 — controller repair',
+    highlights: ['Improved controller focus handoff to games','Controller mapping submenu for the running emulator','Dolphin XInput slot and face-button remapping'],
+    platforms: ['Windows preview. Hardware testing remains required.'],
+    sections: [{h:'Controllers',items:[['Game focus','Tome steps aside before handing off focus and retries if Windows leaves focus on Tome.'],['Mapping','Choose the controller slot, four face-button mappings and Wii Remote type for Dolphin. Apply and quit safely before relaunching. A new unconfigured Dolphin setup can use a single detected XInput controller.'],['Native mapping','Other emulators and native HID controllers use the emulator’s own settings via the in-game submenu; this stops the game first. Save your progress. No universal virtual controller driver is installed.']]}]
+  },
+  {
     tome: true, version: '1.1.1', title: 'Tome v1.1.1',
     highlights: ['Removed emulator cases from game shelves', 'In-game control centre with Share / View and a keyboard shortcut', 'Game session settings and expanded application regression tests'],
     platforms: ['Windows preview; NSIS setup only. Real controller and emulator compatibility still require testing.'],
