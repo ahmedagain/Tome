@@ -12,20 +12,27 @@ async function until(fn,label,ms=10000){
 async function run(d){
   if(process.platform!=='win32')throw Error('Session smoke requires Windows');
   const checks=[], main=d.mainWindow, mark=path.join(d.app.getPath('userData'),'tome-ci-game-ready.txt');
-  const ps=path.join(process.env.SystemRoot||'C:\\Windows','System32','WindowsPowerShell','v1.0','powershell.exe');
-  const script="Add-Type -AssemblyName System.Windows.Forms; $f=New-Object System.Windows.Forms.Form; $f.Text='Tome CI game'; $f.Width=640; $f.Height=480; $f.Add_Shown({[IO.File]::WriteAllText('"+mark.replace(/'/g,"''")+"','ready')}); [void]$f.ShowDialog(); $f.Dispose()";
+  // The workflow compiles this native fixture into the installed test data
+  // directory. Do not rely on PowerShell script execution or a shell wrapper.
+  const exe=path.join(d.app.getPath('userData'),'Tome-CI-Game.exe');
+  const failure=mark+'.error';
+  if(!fs.existsSync(exe))throw Error('Session smoke: compiled CI game fixture is missing');
   let exitInfo=null, overlay=null; const errors=[];
   const probe=async js=>{
     if(!overlay||overlay.isDestroyed()||overlay.webContents.isLoading())return false;
     return overlay.webContents.executeJavaScript(js);
   };
   try{
-    fs.rmSync(mark,{force:true});
-    const r=d.launcher.launchApp(ps,info=>{exitInfo=info;d.onExit(info);},['-NoProfile','-NonInteractive','-STA','-EncodedCommand',Buffer.from(script,'utf16le').toString('base64')]);
+    fs.rmSync(mark,{force:true});fs.rmSync(failure,{force:true});
+    const r=d.launcher.launchGame({emulator:exe,gameArgs:'"{rom}"'},mark,info=>{exitInfo=info;d.onExit(info);});
     if(!r.pid)throw Error('Session smoke: external fixture did not spawn');
     d.begin();
-    await until(()=>fs.existsSync(mark)&&d.launcher.isRunning(),'external test window did not open',15000);checks.push('external program launch');
-    d.homemenu.begin({systemId:'ci-fixture',systemName:'Test console',title:'Tome CI game',exe:ps,hotkeys:{}});
+    await until(()=>{
+      if(fs.existsSync(failure))throw Error('Session smoke: external fixture error: '+fs.readFileSync(failure,'utf8').slice(0,2000));
+      if(exitInfo)throw Error('Session smoke: external fixture exited before showing its window: '+JSON.stringify(exitInfo).slice(0,2000));
+      return fs.existsSync(mark)&&d.launcher.isRunning();
+    },'external test window did not open',20000);checks.push('external program launch');
+    d.homemenu.begin({systemId:'ci-fixture',systemName:'Test console',title:'Tome CI game',exe,hotkeys:{}});
     d.watchPad({appPid:r.pid,home:true});
     await until(()=>d.padwatch.isReady(),'native controller helper did not report READY',30000);
     if(!d.isShortcutRegistered())throw Error('Session smoke: keyboard shortcut not registered');checks.push('native helper ready and keyboard shortcut registered');
@@ -62,7 +69,7 @@ async function run(d){
     d.endShortcut();d.homemenu.end();d.padwatch.stop();
     if(d.launcher.isRunning()){d.launcher.stopRunning();await delay(500);}
     try{if(!main.isDestroyed()){d.stepIn();main.setOpacity(1);}}catch{}
-    fs.rmSync(mark,{force:true});
+    fs.rmSync(mark,{force:true});fs.rmSync(failure,{force:true});
   }
 }
 module.exports={run};

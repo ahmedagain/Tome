@@ -65,11 +65,23 @@ jobs:
           $p = Start-Process -FilePath $setup -ArgumentList '/S',"/D=$dir" -PassThru -Wait
           if ($p.ExitCode -ne 0 -or (Get-Content (Join-Path $dir 'data/preserve-test.txt') -Raw).Trim() -ne 'keep this' -or (Get-Content (Join-Path $dir 'reports/preserve-test.txt') -Raw).Trim() -ne 'keep report') { throw 'Reinstall failed to preserve user files' }
           if ((Get-FileHash (Join-Path $dir 'Tome.exe')).Hash -ne (Get-FileHash dist/Tome.exe).Hash) { throw 'Installed application differs from built executable' }
+      - name: Compile native external game test fixture
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = Join-Path $env:RUNNER_TEMP 'Tome Custom Folder'
+          $csc = Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
+          if (!(Test-Path $csc)) { throw 'Windows .NET Framework C# compiler not found' }
+          $fixture = Join-Path $dir 'data/Tome-CI-Game.exe'
+          & $csc /nologo /target:winexe /reference:System.Windows.Forms.dll /reference:System.Drawing.dll "/out:$fixture" tests/fixtures/TomeCiGame.cs
+          if ($LASTEXITCODE -ne 0 -or !(Test-Path $fixture)) { throw 'CI game fixture compilation failed' }
       - name: Test installed executable, fresh setup and external game session
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           $dir = Join-Path $env:RUNNER_TEMP 'Tome Custom Folder'
+          $marker = Join-Path $dir 'data/tome-smoke.json'
+          Remove-Item $marker -Force -ErrorAction SilentlyContinue
           $p = Start-Process -FilePath (Join-Path $dir 'Tome.exe') -ArgumentList '--windowed','--tome-smoke-test' -WorkingDirectory $dir -PassThru
           try {
             $marker = Join-Path $dir 'data/tome-smoke.json'
@@ -84,6 +96,7 @@ jobs:
           } finally {
             if (!$p.HasExited) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
             if (Test-Path (Join-Path $dir 'data/tome.log')) { Get-Content (Join-Path $dir 'data/tome.log') -Tail 100 }
+            Remove-Item (Join-Path $dir 'data/Tome-CI-Game.exe') -Force -ErrorAction SilentlyContinue
           }
       - name: Collect release files
         shell: pwsh
