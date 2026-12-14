@@ -62,6 +62,7 @@ const n3ds = require('./main/n3ds');
 const kyty = require('./main/kyty'); // PS5: Kyty's launch settings and the KytyJets preset
 const addons = require('./main/addons');
 const folderMods = require('./main/folder-mods');
+const saveBackups = require('./main/save-backups');
 const nx2 = require('./main/nx2'); // Switch 2: unpacked games and their newest update
 const wiimote = require('./main/wiimote'); // the Wii remote on the shelf (through a DolphinBar)
 const padsense = require('./main/padsense'); // which real controllers are plugged in (button prompts)
@@ -1622,6 +1623,26 @@ function emuMadeFor(exe, titleId) {
 function titleIdOf(systemId, file) { try { if (systemId === 'ps5') { const id = kyty.titleId(file); if (id) return id; } if (systemId === 'sw2') return nx2.titleId(file); /* (PS5: the game's own param.json; a folder's name can carry another region's id) */ const m = /\b([A-Z]{4}\d{5})\b/.exec(file); if (m) return m[1]; if (systemId === 'ps4') { const sfo = path.join(path.dirname(file), 'sce_sys', 'param.sfo'); const b = fs.readFileSync(sfo); const t = /([A-Z]{4}\d{5})/.exec(b.toString('latin1')); if (t) return t[1]; } } catch {} return ''; }
 // Explicitly selected per-game mod roots; no arbitrary renderer paths or generic DLC copying.
 let modsDialogOpen=false;
+handle('game:saves',async ({id,title}={})=>{
+  busyCheck();if(cfg.ui.kid&&cfg.ui.kid.on&&cfg.ui.kid.pin)throw Error('Save management is disabled in Kid mode.');
+  id=String(id||'');const m=/^([a-z0-9]+):(.+)$/i.exec(id);if(!m)throw Error('Invalid console game.');gameFile(m[1],m[2]);
+  const parent=alive()?win:undefined,base=path.join(app.getPath('userData'),'game-save-backups'),current=()=>({...((cfg.games||{})[id]||{})});
+  let folder=current().saveFolder||'',page=0,changed=false;modsDialogOpen=true;
+  const guard=()=>{if(launching||launcher.isRunning()||updateflow.blocksLaunch())throw Error('Close the running game before managing saves.');};
+  const save=p=>{guard();const games={...(cfg.games||{})},v=current();if(p)v.saveFolder=p;else delete v.saveFolder;if(Object.keys(v).length)games[id]=v;else delete games[id];applyCfg({...cfg,games});changed=true};
+  try{for(;;){guard();let list=[],problem='';if(folder)try{list=await saveBackups.list(base,id,folder)}catch(e){problem=e.message}
+    const buttons=[],actions=[],add=(label,a)=>{buttons.push(label);actions.push(a)};if(folder&&!problem){add('Create save backup',{kind:'backup'});list.slice(page*5,page*5+5).forEach(x=>add('Restore '+x.createdAt.slice(0,16).replace('T',' ')+' · '+x.note,{kind:'restore',id:x.id}));if(page)add('Previous backups',{kind:'prev'});if((page+1)*5<list.length)add('More backups',{kind:'next'});}
+    add(folder?'Change save folder…':'Link per-game save folder…',{kind:'link'});if(folder)add('Unlink save folder',{kind:'unlink'});add('Done',{kind:'done'});
+    const r=await dialog.showMessageBox(parent,{type:'info',title:'Tome — Save backups',message:String(title||'Game').slice(0,120)+' · Save backups',detail:(folder||'No save folder linked.')+'\n'+(problem||list.length+' backup(s)')+'\nOnly link the dedicated save directory for this game. Restoring replaces that directory after creating a safety backup and preserves the previous directory beside it.',buttons,defaultId:buttons.length-1,cancelId:buttons.length-1,noLink:true});
+    const a=actions[r.response]||{kind:'done'};guard();if(a.kind==='done')break;
+    if(a.kind==='link'){const confirm=await dialog.showMessageBox(parent,{type:'warning',message:'Link this game’s dedicated save folder?',detail:'Do not link an emulator-wide save folder, game installation or ROM directory. Restore replaces the whole linked directory.',buttons:['Choose folder','Cancel'],defaultId:1,cancelId:1});if(confirm.response!==0)continue;const p=await openDialog(parent,{title:'Choose per-game save directory',properties:['openDirectory'],defaultPath:folder||undefined});if(p.canceled||!p.filePaths[0])continue;folder=await saveBackups.directory(p.filePaths[0]);await saveBackups.list(base,id,folder);save(folder);page=0;}
+    else if(a.kind==='unlink'){save('');folder='';page=0}
+    else if(a.kind==='prev')page--;else if(a.kind==='next')page++;
+    else if(a.kind==='backup'){await saveBackups.snapshot(base,id,folder);changed=true;page=0}
+    else if(a.kind==='restore'){const c=await dialog.showMessageBox(parent,{type:'warning',message:'Restore this save backup?',detail:'A safety snapshot and the original directory will be kept. The chosen snapshot becomes the active save directory.',buttons:['Restore','Cancel'],defaultId:1,cancelId:1});if(c.response!==0)continue;guard();const result=await saveBackups.restore(base,id,folder,a.id);await dialog.showMessageBox(parent,{message:'Save backup restored',detail:'Previous saves remain at '+result.previous});changed=true;page=0}
+  }return {ok:changed,games:cfg.games};}finally{modsDialogOpen=false;}
+});
+
 handle('game:mods',async ({id,title}={})=>{
   const check=()=>{if(updateflow.blocksLaunch())throw Error('Tome is restarting to update.');if(launching||launcher.isRunning())throw Error('Close the game before managing mods.');if(cfg.ui.kid&&cfg.ui.kid.on&&cfg.ui.kid.pin)throw Error('Mods are disabled in Kid mode.');};
   check();if(modsDialogOpen)throw Error('The mod manager is already open.');
