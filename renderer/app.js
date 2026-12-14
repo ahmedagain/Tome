@@ -1155,7 +1155,7 @@ function fillDetails(){
   {const b=$("dAddTo");if(b)b.hidden=!addCan(g);if(b&&!b.hidden){const c=$("dCols");if(c)c.hidden=true}} /* (beta.14) Add to… (Windows / Linux, not in Kid mode); it covers My shelves, so the older My shelves button steps aside */
   {const b=$("dChooseManual");if(b){b.hidden=!(g.kind==="rom"&&api.manualStudio&&g.file);b.textContent=hasManual(g)?"Choose manual…":"Find a manual…";b.title=!hasManual(g)&&g.manualMiss?`Tome looked online on ${new Date(g.manualMiss).toLocaleDateString()} and found no manual for this game. Search or add one here.`:""}}
   {const b=$("dGameEmu");if(b){const own=g.kind==="rom"?gameEmu(g):"";b.hidden=!(g.kind==="rom"&&api.gameEmulator);b.textContent=own?(emuLabel(own).length>16?emuLabel(own).slice(0,15)+"…":emuLabel(own)):"Emulator";b.title=own?`Runs in ${own} (just this game). Press to change.`:`Runs in the shelf's ${s.emulatorName||"emulator"}. Press to pick a different build for just this game.`;b.classList.toggle("own",!!own)}}
-  {const b=$("dAddons");if(b)b.hidden=!(g.kind==="rom"&&api.gameAddons&&!kidBlock())}
+  {const b=$("dAddons");if(b)b.hidden=!(g.kind==="rom"&&api.gameAddons&&!kidOn());const m=$("dMods");if(m)m.hidden=!(isGame(g)&&api.gameMods&&!kidOn())}
   if(DV2)dvFill(g); // (beta.12) the sections only the Windows Details has: Your play, Status, Favourite, Your copy, the placard
   renderHints(); // Y's prompt follows this game's trailer / achievements row (updateInfo drew the bar before this fill)
   pvSchedule(); // (beta.7) its video preview, after a rest
@@ -4933,6 +4933,8 @@ function hideGame(g){if(!g||!isGame(g)||kidBlock())return;const id=String(g.id),
 // a game's own emulator build (Details → Emulator): chosen in main (a native picker, like Settings' paths), stored in
 // cfg.games by game id; launching uses it instead of the shelf's emulator
 const gameAddons=g=>g&&cfgInfo&&cfgInfo.config.games&&cfgInfo.config.games[g.id]||{};
+async function chooseMods(g){if(!g||!isGame(g)||!api.gameMods||kidBlock())return;try{const r=await api.gameMods(String(g.id),g.title);if(r&&r.games&&cfgInfo)cfgInfo.config.games=r.games;if(r&&r.ok){toast("Mods updated");if(mode==="details"&&curGame()===g)fillDetails()}}catch(e){toast(String(e&&e.message||e))}}
+(function(){const c=$("dActEnd");if(!c||$("dMods"))return;const b=document.createElement("button");b.className="btn";b.type="button";b.id="dMods";b.textContent="Mods";b.hidden=true;b.addEventListener("click",()=>chooseMods(curGame()));c.before(b)})();
 async function chooseAddons(g){if(!g||g.kind!=="rom"||!api.gameAddons||kidBlock())return;try{const r=await api.gameAddons(g.id);if(r&&r.games&&cfgInfo)cfgInfo.config.games=r.games;if(r&&r.ok&&!r.native){toast("Add-on links saved");if(mode==="details"&&curGame()===g)fillDetails()}}catch(e){toast(String(e&&e.message||e))}}
 const gameEmu=g=>{const o=g&&cfgInfo&&cfgInfo.config.games&&cfgInfo.config.games[g.id];return o&&o.emulator||""};
 const emuLabel=p=>{const parts=String(p).split(/[\\/]/).filter(Boolean);return parts.length>1?parts[parts.length-2]:String(parts[0]||p).replace(/\s*\([A-Za-z0-9_]+(\.[A-Za-z0-9_]+)+\)\s*$/,"")||p}; /* (beta.12, Android: "Dolphin (org.app.name)" reads "Dolphin") */
@@ -5002,7 +5004,7 @@ function dvBuild(){
   const fav=dvMk("button","btn d-ico dv-round dv-fav",DV_ICO.heart);fav.type="button";fav.id="dFav";fav.setAttribute("aria-pressed","false");
   fav.addEventListener("click",()=>{Promise.resolve(toggleFav()).then(dvFavPaint,dvFavPaint)});
   const mb=$("dMoreBtn");mb.classList.add("dv-round");mb.setAttribute("aria-label","More");mb.title="More: the manual, the case, the emulator, box art, rename, My shelves, hide";mb.before(fav);
-  {const ae=$("dActEnd");if(ae)["dManual","dInspect","dGameEmu","dAddons","dBoxArt","dBoxArtPc","dRename","dAddTo","dCols","dHide","dChooseManual","dEmu","dTrailerPick"].forEach(id=>{const b=$(id);if(b)ae.before(b)})}
+  {const ae=$("dActEnd");if(ae)["dManual","dInspect","dGameEmu","dAddons","dMods","dBoxArt","dBoxArtPc","dRename","dAddTo","dCols","dHide","dChooseManual","dEmu","dTrailerPick"].forEach(id=>{const b=$(id);if(b)ae.before(b)})}
   hero.append(acts,menu);
   const tr=$("dTrailer");tr.innerHTML='<span class="dv-vfull"><span class="dv-trg" id="dvTrG"></span><span id="dvTrL">Pause</span><span class="dv-tr2" id="dvTr2"></span></span>'; /* (beta.14: dvTr2, the volume and full-screen keys beside it) */tr.setAttribute("aria-label","Pause the trailer");tr.title="Pause (Y: full screen)"; /* (beta.12: A pauses / plays it here; Y is full screen) */
   const vid=dvMk("div","dv-vid");vid.id="dvVid";const none=dvMk("span","dv-none");none.id="dvNone";vid.append($("dMedia"),none,tr,dvSndBuild());boxSync(); /* (beta.12: the speaker and volume bar; the box's sound follows its picture) */
@@ -5043,6 +5045,7 @@ function dvBuild(){
   row("file","File");row("size","Size");row("ver","Version");
   row("emu","Emulator","Change",()=>dvPress("dGameEmu"));
   row("addons","Add-ons & DLC","Manage",()=>dvPress("dAddons"));
+  row("mods","Mods","Manage",()=>dvPress("dMods"));
   row("setup","Set up for me","Set up",()=>{const g=curGame(),s=g&&shelfFor(g);if(!s||!window.Setup||mode!=="details")return;closeDetails(true);play_("panel");Setup.open({page:s.id})});
   row("man","Manual","Open",()=>dvPress(hasManual(curGame())?"dManual":"dChooseManual"));
   row("art","Box art","Change",()=>dvPress("dBoxArt"));
@@ -5119,6 +5122,7 @@ function dvCopy(g){const R=dv.crow,a=g.art||{},s=shelfFor(g)||{},man=Array.isArr
   const rev=(fn.match(/\((Rev[ ._-]?[\w.]+|v\d[\w.]*)\)/i)||[])[1]||"";set("ver",[g.region,rev.replace(/^rev[ ._-]?/i,"Rev ")].filter(Boolean).join(" · "));
   const own=gameEmu(g),ge=$("dGameEmu");set("emu",own?emuLabel(own):`${s.emulatorName||"Emulator"}, the shelf's`);btn("emu",!!ge&&!ge.hidden);
   {const b=$("dAddons"),ad=gameAddons(g);set("addons",b&&!b.hidden?[ad.addonsFolder?"Folder linked":"No folder linked",ad.updateFolder?"Extracted update linked":""].filter(Boolean).join(" · "):"");btn("addons",!!b&&!b.hidden)}
+  {const b=$("dMods"),m=gameAddons(g);set("mods",b&&!b.hidden?(m.modsFolder?"Folder linked":"Folder-based mods"):"");btn("mods",!!b&&!b.hidden)}
   const cm=$("dChooseManual");set("man",man.length?`${man.length} pages`:g.manualMiss?"None found online":"Not found yet",man.length>0);btn("man",man.length>0||(!!cm&&!cm.hidden),man.length?"Open":"Find");
   const parts=[a.front&&"front",a.back&&"back",a.spine&&"spine",a.disc&&lcWord(s.id?mediaWord(s.id):"Disc")].filter(Boolean),w=parts.length>1?parts.slice(0,-1).join(", ")+" and "+parts[parts.length-1]:parts[0]||"";
   set("art",w?w[0].toUpperCase()+w.slice(1):"No scan yet",parts.length===4);const ba=$("dBoxArt");btn("art",!!ba&&!ba.hidden);

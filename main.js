@@ -61,6 +61,7 @@ const x360 = require('./main/x360');
 const n3ds = require('./main/n3ds');
 const kyty = require('./main/kyty'); // PS5: Kyty's launch settings and the KytyJets preset
 const addons = require('./main/addons');
+const folderMods = require('./main/folder-mods');
 const nx2 = require('./main/nx2'); // Switch 2: unpacked games and their newest update
 const wiimote = require('./main/wiimote'); // the Wii remote on the shelf (through a DolphinBar)
 const padsense = require('./main/padsense'); // which real controllers are plugged in (button prompts)
@@ -1619,6 +1620,35 @@ function emuMadeFor(exe, titleId) {
   return ['custom_configs', path.join('user-files', 'custom_configs'), path.join('user', 'custom_configs')].some(k => paths.isFile(path.join(d, k, titleId + '.json')));
 }
 function titleIdOf(systemId, file) { try { if (systemId === 'ps5') { const id = kyty.titleId(file); if (id) return id; } if (systemId === 'sw2') return nx2.titleId(file); /* (PS5: the game's own param.json; a folder's name can carry another region's id) */ const m = /\b([A-Z]{4}\d{5})\b/.exec(file); if (m) return m[1]; if (systemId === 'ps4') { const sfo = path.join(path.dirname(file), 'sce_sys', 'param.sfo'); const b = fs.readFileSync(sfo); const t = /([A-Z]{4}\d{5})/.exec(b.toString('latin1')); if (t) return t[1]; } } catch {} return ''; }
+// Explicitly selected per-game mod roots; no arbitrary renderer paths or generic DLC copying.
+let modsDialogOpen=false;
+handle('game:mods',async ({id,title}={})=>{
+  const check=()=>{busyCheck();if(launching||launcher.isRunning())throw Error('Close the game before managing mods.');if(cfg.ui.kid&&cfg.ui.kid.on&&cfg.ui.kid.pin)throw Error('Mods are disabled in Kid mode.');};
+  check();if(modsDialogOpen)throw Error('The mod manager is already open.');
+  id=String(id||'');if(!id||id.length>2048||['__proto__','constructor','prototype'].includes(id))throw Error('Invalid game.');
+  title=String(title||'Game').slice(0,120);const parent=alive()?win:undefined;modsDialogOpen=true;
+  const old=()=>({...((cfg.games||{})[id]||{})});
+  const save=folder=>{check();const games={...(cfg.games||{})},v=old();if(folder)v.modsFolder=folder;else delete v.modsFolder;if(Object.keys(v).length)games[id]=v;else delete games[id];applyCfg({...cfg,games});};
+  const pick=async (title,defaultPath)=>{const p=await openDialog(parent,{title,defaultPath,properties:['openDirectory']});return p.canceled?'':p.filePaths[0]||'';};
+  let folder=old().modsFolder||'',changed=false,page=0;
+  try{for(;;){
+    check();let data=null,problem='';if(folder)try{data=await folderMods.list(folder)}catch(e){problem=e.message;}
+    const all=data?data.mods:[],start=page*6;if(start>=all.length&&page){page=0;continue;}
+    const shown=all.slice(start,start+6),buttons=shown.map(m=>(m.enabled?'Disable: ':'Enable: ')+m.name),actions=shown.map(m=>({kind:'toggle',m}));
+    const add=(label,kind)=>{buttons.push(label);actions.push({kind})};
+    if(page)add('Previous mods','prev');if(start+6<all.length)add('Next mods','next');
+    if(data){add('Import mod folder…','import');add('Open active folder','open');}
+    add(folder?'Change linked mods folder…':'Link per-game mods folder…','link');if(folder)add('Unlink folder','unlink');add('Done','done');
+    const r=await dialog.showMessageBox(parent,{type:'info',title:'Tome — Mods',message:title+' · Mods',detail:(folder||'No mods folder linked.')+'\n'+(problem|| (data?all.length+' folder mod(s) · '+all.filter(m=>m.enabled).length+' enabled':'Link a folder only if your game uses one independent directory per mod.'))+'\n\nFolder mode only. Games that use an INI load order, individual file replacements or DLC installers need their own native tools. Disabling moves the directory into an adjacent .tome-disabled folder; files are never deleted.',buttons,defaultId:buttons.length-1,cancelId:buttons.length-1,noLink:true});
+    const a=actions[r.response]||{kind:'done'};if(a.kind==='done')break;if(a.kind==='prev'){page--;continue;}if(a.kind==='next'){page++;continue;}
+    check();
+    if(a.kind==='link'){const confirm=await dialog.showMessageBox(parent,{type:'warning',message:'Link an independent folder-based mod directory?',detail:'Select only the actual per-game mods directory. Do not select a game installation, saves, ROMs, or a directory shared by different games. INI-managed mods are not supported by this mode.',buttons:['Choose folder','Cancel'],defaultId:1,cancelId:1});if(confirm.response!==0)continue;const p=await pick('Choose '+title+' mod folder',folder||undefined);if(!p)continue;const x=await folderMods.list(p);save(x.root);folder=x.root;changed=true;page=0;}
+    else if(a.kind==='unlink'){save('');folder='';changed=true;page=0;}
+    else if(a.kind==='open'){const e=await shell.openPath(data.root);if(e)throw Error(e);}
+    else if(a.kind==='toggle'){await folderMods.toggle(folder,a.m.name,!a.m.enabled);changed=true;}
+    else if(a.kind==='import'){const p=await pick('Choose a single trusted mod folder');if(!p)continue;const c=await dialog.showMessageBox(parent,{type:'warning',message:'Import this mod?',detail:'Only import mods from sources you trust. Some games execute code supplied by mods. Tome will copy the folder without running its contents. '+p,buttons:['Import','Cancel'],defaultId:1,cancelId:1});if(c.response!==0)continue;check();await folderMods.importFolder(folder,p);changed=true;}
+  }return {ok:changed,games:cfg.games};}finally{modsDialogOpen=false;}
+});
 handle('game:addons', async ({id}={})=>{
   busyCheck();
   const m=/^([a-z0-9]+):(.+)$/i.exec(String(id||'')),def=m&&CONSOLES.find(c=>c.id===m[1]);
