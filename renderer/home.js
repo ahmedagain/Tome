@@ -28,11 +28,11 @@
     back: P('M15 5l-7 7 7 7')
   };
   const LABEL = { resume: 'Resume', save: 'Save state', load: 'Load state', shot: 'Screenshot', quit: 'Quit to shelf', power: 'Power', ach: 'Achievements',
-    shelfhome: 'Home shelf', museum: 'Museum', settings: 'Settings', desktop: 'Go to desktop',
+    shelfhome: 'Home shelf', museum: 'Museum', settings: 'Settings', sessionsettings: 'Game settings', layout: 'Menu layout', motion: 'Reduce motion', emulatorinfo: 'Running emulator', controls: 'Controls', desktop: 'Go to desktop',
     sleep: 'Sleep', restart: 'Restart', shutdown: 'Shut down', quitapp: 'Quit Tome', back: 'Back' };
   const HOLD = new Set(['quit', 'restart', 'shutdown', 'quitapp']); // these need A held, so a stray press never does them
   const SEP_BEFORE = new Set(['power', 'quit']);
-  let main = [], power = [], items = [], inPower = false, sel = 0, mainSel = 0, open = false, info = null, holdT = 0, holdStart = 0, toastT = 0, clockT = 0;
+  let main = [], power = [], items = [], inPower = false, inSettings = false, prefsBusy = false, sel = 0, mainSel = 0, open = false, info = null, holdT = 0, holdStart = 0, toastT = 0, clockT = 0;
   const HOLD_MS = 900;
 
   function fmtFor(ms) { const m = Math.max(1, Math.round(ms / 60000)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60 ? (m % 60) + ' min' : ''}`.trim(); }
@@ -46,6 +46,11 @@
   function glyph(which) { const g = info && info.glyphs, bottom = (which === 'ok') !== swapAB();
     return g === 'ps' ? (bottom ? '✕' : '○') : g === 'nintendo' ? (bottom ? 'B' : 'A') : (bottom ? 'A' : 'B'); }
   function subFor(id) {
+    if (id === 'sessionsettings') return '›';
+    if (id === 'layout') return info.layout === 'center' ? 'Centred' : 'Side';
+    if (id === 'motion') return document.body.classList.contains('reduce-motion') ? 'On' : 'Off';
+    if (id === 'emulatorinfo') return info.emulator || 'External game';
+    if (id === 'controls') return 'Share / View (hold) · Ctrl+Shift+F12';
     if ((id === 'restart' || id === 'shutdown') && info && info.inGame) return `closes the game · hold ${glyph('ok')}`;
     if (HOLD.has(id)) return `hold ${glyph('ok')}`;
     if ((id === 'save' || id === 'load') && info && info.slot) return `slot ${info.slot}`;
@@ -56,14 +61,14 @@
   }
   function render() {
     const nav = $('items'); nav.innerHTML = '';
-    document.body.classList.toggle('in-power', inPower); document.body.classList.toggle('in-ach', inAch);
+    document.body.classList.toggle('in-power', inPower); document.body.classList.toggle('in-settings', inSettings); document.body.classList.toggle('in-ach', inAch);
     if (inAch) { renderAch(nav); foot(); return; }
-    if (inPower) { const h = document.createElement('div'); h.className = 'subhead'; h.textContent = 'Power'; nav.append(h); }
+    if (inPower || inSettings) { const h = document.createElement('div'); h.className = 'subhead'; h.textContent = inSettings ? 'Current game · session preferences' : 'Power'; nav.append(h); }
     items.forEach((id, i) => {
       if (!inPower && SEP_BEFORE.has(id) && i > 0) nav.append(Object.assign(document.createElement('div'), { className: 'sep' }));
       const el = document.createElement('div'); el.className = 'item' + (i === sel ? ' sel' : '') + (HOLD.has(id) ? ' danger' : ''); el.setAttribute('role', 'menuitem');
       const sub = subFor(id);
-      el.innerHTML = `<svg viewBox="0 0 24 24">${ICON[id] || ''}</svg><span></span>`; el.lastChild.textContent = id === 'ach' ? achLabel() : LABEL[id] || id; // text parts as text: sub can carry values from the main process
+      el.innerHTML = `<svg viewBox="0 0 24 24">${ICON[id] || (['sessionsettings','layout','motion','emulatorinfo','controls'].includes(id) ? ICON.settings : '')}</svg><span></span>`; el.lastChild.textContent = id === 'ach' ? achLabel() : LABEL[id] || id; // text parts as text: sub can carry values from the main process
       if (sub) { const sp = document.createElement('span'); sp.className = 'sub'; sp.textContent = sub; el.append(sp); }
       if (HOLD.has(id)) { const h = document.createElement('span'); h.className = 'hold'; el.append(h); }
       nav.append(el);
@@ -76,7 +81,7 @@
     if (inAch) { const sort = (AG.SORTS.find(s => s[0] === achSort) || AG.SORTS[0])[1], ok = achState === 'ok' && !!ach;
       $('foot').innerHTML = (achState === 'err' ? `<span data-b="a"><b>${glyph('ok')}</b>Try again</span>` : '') + `<span data-b="b"><b>${glyph('back')}</b>Back</span>`
         + (ok ? `<span data-b="y"><b>${glyphX('y')}</b>Sort: ${sort}</span><span data-b="tabs"><b>${glyphX('lb')}</b><b>${glyphX('rb')}</b>Tabs</span>` : '') + guide; return; }
-    const backLabel = inPower ? 'Back' : info && info.inGame ? 'Resume' : 'Close';
+    const backLabel = inPower || inSettings ? 'Back' : info && info.inGame ? 'Resume' : 'Close';
     $('foot').innerHTML = `<span data-b="a"><b>${glyph('ok')}</b>Select</span><span data-b="b"><b>${glyph('back')}</b>${backLabel}</span><span><b>↕</b>Move</span>` + guide;
   }
   // the shelf's own sounds, in a game too (the shelf's audio is asleep while a game runs; this small window has its own)
@@ -94,6 +99,17 @@
   }
   function enterPower() { mainSel = sel; inPower = true; items = power.concat(['back']); sel = 0; render(); cue('open'); }
   function leavePower() { inPower = false; items = main; sel = mainSel; render(); cue('back'); }
+  function enterSettings() { mainSel = sel; inSettings = true; items = ['layout','motion','emulatorinfo','controls','back']; sel = 0; render(); cue('open'); }
+  function leaveSettings() { inSettings = false; items = main; sel = mainSel; render(); cue('back'); }
+  async function changePreference(id) {
+    if (!api.preferences || prefsBusy) return; prefsBusy = true; const current = info;
+    try { const p = await api.preferences(id === 'layout' ? {layout: info.layout === 'center' ? 'side' : 'center'} : {reduceMotion: !document.body.classList.contains('reduce-motion')});
+      if (!p || info !== current || !open) return; Object.assign(info,p);
+      document.body.classList.toggle('layout-center',info.layout === 'center'); document.body.classList.toggle('layout-side',info.layout !== 'center');
+      if (typeof p.reduceMotion === 'boolean') document.body.classList.toggle('reduce-motion',p.reduceMotion); render();
+    } catch(e) { const t=$('toast'); t.textContent='Could not change session preference'; t.classList.add('on'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('on'),1800); }
+    finally { prefsBusy=false; }
+  }
 
   // ---------- (beta.14) Achievements: the running game's, laid out like the shelf's Achievements screen ----------
   // main adds the item only for a game that has some (RetroAchievements, Xenia for Xbox 360, RPCS3 for PS3) and reads the
@@ -113,7 +129,7 @@
   function addAch() {
     if (main.includes('ach')) return; const p = main.indexOf('power'), at = p < 0 ? main.length : p;
     main = main.slice(0, at).concat('ach', main.slice(at));
-    if (inPower || inAch) { if (mainSel >= at) mainSel++; } else { items = main; if (sel >= at) sel++; }
+    if (inPower || inSettings || inAch) { if (mainSel >= at) mainSel++; } else { items = main; if (sel >= at) sel++; }
   }
   function achReset() { inAch = false; achSeq++; ach = null; achItems = []; achTiles = []; achShown = -1; achState = ''; if (achIO) { achIO.disconnect(); achIO = null; } }
   function enterAch() { mainSel = sel; inAch = true; ach = null; achSel = 0; achFilter = 'all'; cue('open'); achLoad(false); }
@@ -227,19 +243,22 @@
 
   function choose(id) {
     if (!open) return; cancelHold();
+    if (id === 'sessionsettings') return enterSettings();
+    if (id === 'layout' || id === 'motion') { changePreference(id); return; }
+    if (id === 'emulatorinfo' || id === 'controls') return;
     if (id === 'ach') return enterAch();
     if (id === 'power') return enterPower();
-    if (id === 'back') return leavePower();
+    if (id === 'back') return inSettings ? leaveSettings() : leavePower();
     close(id);
   }
   // once the closing cue has played, the menu's audio fades and sleeps (it ran for the whole game otherwise); a cue wakes it
   let sndT = 0;
-  function close(action) { if (!open) return; cancelHold(); cue(!action || action === 'resume' || action === 'quit' ? 'back' : 'open'); open = false; inPower = false; document.body.classList.remove('open'); clearInterval(clockT); api.act(action || 'resume');
+  function close(action) { if (!open) return; cancelHold(); cue(!action || action === 'resume' || action === 'quit' ? 'back' : 'open'); open = false; inPower = false; inSettings = false; document.body.classList.remove('open'); clearInterval(clockT); api.act(action || 'resume');
     clearTimeout(sndT); sndT = setTimeout(() => { if (!open && window.Sound && Sound.fadeOut) { try { Sound.fadeOut(400); } catch {} } }, 900); }
 
   api.onOpen(d => {
     info = d || {}; main = (info.actions && info.actions.length ? info.actions : ['resume', 'quit']); power = info.power || ['sleep', 'restart', 'shutdown'];
-    items = main; inPower = false; sel = 0; cancelHold(); // a hold still filling from the last time must not fire in this one
+    items = main; inPower = false; inSettings = false; sel = 0; cancelHold(); // a hold still filling from the last time must not fire in this one
     achReset(); if (info.inGame && info.ach) addAch(); // (beta.14) Achievements, for a game that has some
     ptr = null; document.body.classList.remove('pointer');
     document.documentElement.style.setProperty('--accent', info.accent || '#9d8cff');
@@ -271,7 +290,7 @@
   addEventListener('keyup', e => { const b = KEY[e.key]; if (b === 'a' && open) press(b, false); });
   function press(btn, down) {
     if (inAch) return achPress(btn, down);
-    const centre = document.body.classList.contains('layout-center') && !inPower;
+    const centre = document.body.classList.contains('layout-center') && !inPower && !inSettings;
     if (down && (btn === 'up' || (centre && btn === 'left'))) move(centre && btn === 'up' ? -3 : -1);
     else if (down && (btn === 'down' || (centre && btn === 'right'))) move(centre && btn === 'down' ? 3 : 1);
     else if (btn === 'a') {
@@ -279,7 +298,7 @@
       if (HOLD.has(id)) { if (down) { holdStart = performance.now(); cancelAnimationFrame(holdT); holdT = requestAnimationFrame(holdLoop); } else cancelHold(); }
       else if (down) choose(id);
     }
-    else if (down && btn === 'b') { if (inPower) leavePower(); else close('resume'); }
+    else if (down && btn === 'b') { if (inSettings) leaveSettings(); else if (inPower) leavePower(); else close('resume'); }
     else if (down && (btn === 'home' || btn === 'start')) close('resume');
   }
   if (api.onPaused) api.onPaused(p => { if (!info || !info.inGame) return; info.paused = !!p; document.body.classList.toggle('is-paused', !!p); if (open && !inAch) render(); }); /* the pause lands a moment after the menu appears */

@@ -157,3 +157,9 @@ body.reduce-motion.in-ach .items,body.reduce-motion .ach{animation:none;transiti
 @media (max-height:600px){body.in-ach .now,body.in-ach .paused{display:none}body.in-ach .ach-card{height:150px}body.in-ach .ach-body{--tile:58px}body.in-ach .ach-card-d{-webkit-line-clamp:1}body.in-ach .panel{padding-top:22px}}
 /* (beta.14) a short screen (a 1080p laptop at 150 %: 720 high): a little tighter, so the whole list and the prompts fit */
 @media (max-height:780px){body.layout-side .now{margin:16px 0 12px}body.layout-side .cover{width:84px}body.layout-side .item{padding:10px 16px}body.layout-side .items{gap:4px}body.layout-side .sep{margin:5px 6px}body.layout-side .paused{margin-bottom:8px}}
+
+/* Session settings are a vertical submenu in either control-centre layout. */
+body.in-settings .items{display:flex;flex-direction:column;gap:6px}
+body.layout-center.in-settings .item{flex-direction:row;align-items:center;gap:12px;padding:12px 16px;min-height:48px}
+body.layout-center.in-settings .item .sub{margin-left:auto}
+body.in-settings .item .sub{max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

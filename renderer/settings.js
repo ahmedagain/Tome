@@ -287,7 +287,6 @@ function build(){
     C("Surprise me","ui.surpriseMe",[["all","From every shelf"],["shelf","From this shelf"],["off","Off"]],"all","The Surprise me case at the front of each shelf picks a random game: from all your consoles, or only the shelf you're on. Off takes the case away.",
       {keys:"random surprise shuffle hide remove case tile",get:()=>gp("ui.surpriseMe")==="off"?"off":gp("ui.shuffleAll")===false?"shelf":"all",set:v=>{if(v==="off")sp("ui.surpriseMe","off");else{sp("ui.surpriseMe","on");sp("ui.shuffleAll",v==="all")}},live:()=>shelf("reshelf")}),
     // (beta.11) the "Open Dolphin" (etc.) case at the front of each console's shelf can go too
-    T("Emulator case","ui.emuCase",true,"The Open Dolphin (or other emulator) case at the front of each console's shelf, which starts the emulator on its own. Off takes it away.",{keys:"emulator case tile open dolphin hide remove shelf",live:()=>shelf("reshelf")}),
     T("Attract mode","ui.attract",true,"After a few idle minutes the shelf drifts through your boxes on its own, with the HUD faded, like a store display.",{keys:"idle screensaver demo"}),
     C("Attract mode starts after","ui.attractMinutes",[[1,"1 min"],[2,"2 min"],[3,"3 min"],[5,"5 min"],[10,"10 min"],[20,"20 min"],[30,"30 min"],[60,"60 min"]],3,"How long without input before the tour begins.",{keys:"idle",live:v=>applyUi({attractMinutes:v})}),
     /* (beta.12, Windows and Linux) how attract mode moves, and a way to see it at once */
@@ -350,7 +349,7 @@ function build(){
       {btn:()=>gp("ui.wiimote")===false?"Off":"On",keys:"wiimote wii remote dolphinbar mayflash pointer"})]),
     // (1.78) a row that only matters while its switch is on hides with it
     H("Home menu"),
-    T("Home menu","ui.homeMenu",true,"In a game: press Guide (or hold View / Back for a second) to pause, save, load, take a screenshot or quit. On the shelf: the same button opens Home shelf, Museum, Settings and Power. Keyboard: Home or P.",{more:"If Guide opens the Xbox Game Bar instead, turn off 'Open Game Bar using this button on a controller' in Windows Settings → Gaming."}),
+    T("Home menu","ui.homeMenu",true,"In a game: hold Share / Create / View for a second, press Guide / PS, or press Ctrl+Shift+F12 on the keyboard. Resume, game settings, save/load and screenshots where supported, or quit to your shelf. On the shelf: Home or P opens the Home menu.",{more:"If Guide opens the Xbox Game Bar instead, turn off 'Open Game Bar using this button on a controller' in Windows Settings → Gaming."}),
     C("Home menu layout","ui.homeLayout",[["side","Side guide"],["center","Centred card"]],"side","Where the Home menu appears.",{when:()=>gp("ui.homeMenu")!==false}),
     H("Quit combo"),
     T("Quit combo","ui.quitCombo",true,"Hold these buttons about a second while a game runs to close the emulator and come back; hold them on the shelf to quit Tome."),
@@ -522,7 +521,7 @@ function regroup(S){
     out.push({g:"",id:"pad",name:"Controls",ic:"pad",alias:["controller","phone"],lead:"Your controller, setting up emulators, and how to leave a game.",rows:[...rows,mo].filter(Boolean)})}
   // ---- Shelf & museum ----
   {const att=all("shelf","Attract mode","Attract mode starts after","Attract mode pace","Attract mode visits other consoles","Try attract mode");
-    const rows=[H("Shelf"),openInto,...all("shelf","Surprise me","Emulator case"),
+    const rows=[H("Shelf"),openInto,...all("shelf","Surprise me"),
       att.length?M("Attract mode","shelf-attract","After a few idle minutes the shelf browses by itself, like a store display.","When nobody has touched anything for a while, the shelf drifts through your games on its own. Any button stops it.",att,
         {keys:"attract idle screensaver demo",ns:true,btn:()=>gp("ui.attract")===false?"Off":`After ${gp("ui.attractMinutes")||3} min`}):null,
       take("shelf","Dim the screen after"),

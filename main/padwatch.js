@@ -467,7 +467,7 @@ while ($true) {
     $g = $s.Gamepad; $b = [int]$g.wButtons
     if ($seenAt[$i] -eq 0) { $seenAt[$i] = $ms }
     if ($i -ge 4) { $k = $i - 4; if (-not $hidLive[$k]) { $hidLive[$k] = $true; $hidMask[$k] = $b }; $hidMask[$k] = $hidMask[$k] -band $b; $b = $b -band (-bnot $hidMask[$k]) }
-    if (($b -band $mask) -eq $mask) { if ($held[$i] -le 0) { $held[$i] = $ms }; if ($ms - $held[$i] -ge $need -and (GameFront)) { ReleaseClick; Write-Output "QUIT"; exit } } else { $held[$i] = 0 }
+    if (-not $menu -and ($b -band $mask) -eq $mask) { if ($held[$i] -le 0) { $held[$i] = $ms }; if ($ms - $held[$i] -ge $need -and (GameFront)) { ReleaseClick; Write-Output "QUIT"; exit } } else { $held[$i] = 0 }
     $pb0 = $prev[$i]; $tapped = [Math]::Max(0, [int]$acc[$i]) # pressed at some point since the last pass, even if already released
     if ($i -ge 4) { $tapped = $tapped -band (-bnot $hidMask[$i - 4]) }
     if ($homeOn -and -not $menu -and ($now - $homeCool).TotalMilliseconds -gt 700 -and ($ms - $seenAt[$i]) -ge 1500) {
@@ -600,7 +600,7 @@ function start(comboName, holdMs, onQuit, opts = {}) {
       const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
       if (line === 'CLICK 1' || line === 'CLICK 0') { me.clickHeld = line === 'CLICK 1'; continue; } // (tracked even once replaced: see stop())
       if (proc !== me) continue; // output from a helper that has since been replaced must not act on the new session
-      if (line === 'READY') log('padwatch ready:', comboName, 'in', Date.now() - t0, 'ms');
+      if (line === 'READY') { me.ready=true; log('padwatch ready:', comboName, 'in', Date.now() - t0, 'ms'); }
       if (line === 'QUIT') { me.quit = true; log('padwatch: quit combo'); try { onQuit(); } catch (e) { log('padwatch onQuit', e.message); } }
       if (line === 'FULLSCREEN') log('padwatch: sent fullscreen key');
       if (line === 'GAMEFS' && opts.onFullscreen) { try { opts.onFullscreen(); } catch (e) { log('padwatch onFullscreen', e.message); } }
@@ -722,8 +722,9 @@ function taskbarType() {
 function taskbarPs(show) { const t = taskbarType(); return `$ErrorActionPreference = 'SilentlyContinue'; ${t.load}; ${t.call(show)}`; }
 
 const isRunning = () => !!proc;
+const isReady = () => !!(proc && proc.ready);
 // Boxshelf's own window handle (decimal string): kept below a running game (see Sink in the helper)
 let selfHwnd = '0'; function setSelf(hwnd) { selfHwnd = String(hwnd || '0'); }
 // the last Home came from a Nintendo pad (slot 4): the Home menu then follows its A/B layout under Confirm "Match my controller"
 let homeNin = false; const homeFromNintendo = () => homeNin;
-module.exports = { init, start, stop, isRunning, setMenu, setShelfPad, sendKeys, COMBOS, front, focusWindow, focusOnce, focusPending, homeFromNintendo, setSelf, cover, taskbar, taskbarSync, taskbarGuard };
+module.exports = { init, start, stop, isRunning, isReady, setMenu, setShelfPad, sendKeys, COMBOS, front, focusWindow, focusOnce, focusPending, homeFromNintendo, setSelf, cover, taskbar, taskbarSync, taskbarGuard };

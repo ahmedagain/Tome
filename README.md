@@ -6,7 +6,7 @@
 
 Rediscover the feeling of owning a physical game collection.
 
-[![Version](https://img.shields.io/badge/Version-v1.1.0--alpha.1-819477?style=flat-square)](https://github.com/ahmedagain/Tome)
+[![Version](https://img.shields.io/badge/Version-v1.1.1-819477?style=flat-square)](https://github.com/ahmedagain/Tome)
 [![License](https://img.shields.io/badge/License-GPL--3.0--only-blue?style=flat-square)](LICENSE)
 ![Platform](https://img.shields.io/badge/Platform-Windows-0078D4?style=flat-square)
 
@@ -209,7 +209,7 @@ To build a portable Windows executable:
 
     npm run dist
 
-The Windows build produces `dist/Tome.exe`. With NSIS available on PATH, `npm run dist:setup` also builds `dist/Tome-Setup.exe`. The 1.1.0 Alpha 1 build is an unsigned Windows prerelease; back up your data before upgrading. The built-in update installer remains disabled; releases can be downloaded manually.
+The Windows build produces `dist/Tome.exe`. With NSIS available on PATH, `npm run dist:setup` also builds `dist/Tome-Setup.exe`. Tome v1.1.1 is an unsigned Windows preview build; back up your data before upgrading. The built-in update installer remains disabled; releases can be downloaded manually.
 
 For detailed configuration, controls, privacy information
 and inherited functionality, see the
@@ -328,3 +328,8 @@ Developed by [@ahmedagain](https://github.com/ahmedagain)
 Maintained with [@blackrukh](https://github.com/blackrukh)
 
 </div>
+
+### Playing with Tome
+The shelves contain games, not emulator shortcuts. Open an emulator from its console settings. While playing, hold Share/Create/View for about a second, tap PS/Guide, or press Ctrl+Shift+F12 to open Tome's control centre. Resume keeps the existing emulator process running. Game settings includes session-only overlay layout and reduced motion, plus emulator and control information. Save/load/screenshots/pause depend on the emulator's supported hotkeys. Exclusive fullscreen and controller drivers can still affect the overlay; native embedding and automatic mod management are not implemented.
+
+Windows releases use the NSIS `Tome-Setup.exe` alone as their manually uploaded asset (GitHub's automatic source archives are separate). Electron's portable `Tome.exe` is built internally. The packaged app CI launches a harmless external Windows test window and tests controller-event navigation, game settings, resume, reopening and quit; no physical controllers or actual game ROMs are supplied by the runner.

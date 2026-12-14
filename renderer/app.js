@@ -73,7 +73,7 @@ const fmtDay=sec=>fmtDate(sec).replace(/^(Today|Yesterday|Never)$/,w=>w.toLowerC
 function quote(p){return /\s/.test(p)?`"${p}"`:p}
 function argsPreview(tpl,rom){return (tpl||"").replace(/\{rom\}/g,rom||"")}
 
-// Turn scanned shelves into display items with seeds, hues and an emulator tile.
+// Turn scanned shelves into display items. Emulator shortcuts belong in Settings, not on shelves.
 // Games you've hidden (Details → Hide from shelf; Settings → Hidden games) never reach a shelf, so Home, the museum,
 // Shuffle, attract mode and letter jumps all skip them; the scan itself stays whole (lastLib) for the Settings list.
 let lastLib=null;
@@ -81,12 +81,8 @@ function hiddenSet(){const h=cfgInfo&&cfgInfo.config.ui.hidden;return new Set(Ar
 function prepare(list){
   const hid=hiddenSet();
   const out=addsShelves(list).map(s0=>{
-    const all=s0.games||[],games=hid.size?all.filter(g=>!hid.has(String(g.id))):all,s={...s0,games,_hiddenN:all.length-games.length};
+    const all=(s0.games||[]).filter(g=>g.kind!=="emulator"),games=hid.size?all.filter(g=>!hid.has(String(g.id))):all,s={...s0,games,_hiddenN:all.length-games.length};
     const items=games.map(g=>{const seed=hash(g.title);return {...g,seed,hue:g.kind==="app"?(APP_HUE[g.appId]||seed%360):seed%360,scene:g.kind==="app"?"media":undefined}});
-    if(s.kind==="console"&&s.hasEmulator&&!(cfgInfo&&cfgInfo.config.ui.emuCase===false)){ // ((beta.11) Settings → Shelf → Emulator case off: no "Open <emulator>" case)
-      const t=`Open ${s.emulatorName}`;const seed=hash(t+s.id);
-      items.unshift({kind:"emulator",id:"emu-"+s.id,title:t,seed,hue:seed%360,scene:"media",art:{icon:s.emulatorIcon||null}});
-    }
     // no games yet: an "Add games" tile in front, which opens this console's page in Settings
     if(s.kind==="console"&&!all.length){const seed=hash("setup"+s.id);items.unshift({kind:"setup",id:"setup-"+s.id,title:"Add games",seed,hue:210,scene:"media",art:{front:Covers.setupFront(STYLE[s.id]||STYLE.media)}})}
     // (beta.7) the Custom shelf ends in an "Add games" tile: Settings → Custom games → Add games (several at once, a folder, Playnite)
@@ -2240,7 +2236,7 @@ async function launchNow(g,underInsert){padAtSteam=false; /* (beta.12) only the 
     else{showLaunch(`Starting ${s.emulatorName}`,g.title,`${quote(emu||s.emulator)} ${argsPreview(s.gameArgs,g.file)}`);await wait(ANDROID?(underInsert?Math.max(260,insertSeatAt-performance.now()):260):underInsert?Math.max(650,insertSeatAt-performance.now()):650); /* (beta.12, Android: the emulator covers the screen as it starts, so the slide isn't waited on: about 0.4 s sooner into every game) */launchCloud=!!(g.romm&&g.romm.cloud);let r;try{r=await (emu?api.launchGame(s.id,g.file,emu):api.launchGame(s.id,g.file))}finally{launchCloud=false}sendHomeMeta(g); /* (beta.12) launchCloud: a RomM game downloading first, B stops it */if(underInsert){clearTimeout(insertT);insProgress(r&&r.cover)} /* the insert screen stays, with a progress line, until the game's window is up */if(r&&r.cover){const bar=$("launch").querySelector(".l-bar i");bar.style.animation="none";void bar.offsetWidth;bar.style.animation=`load ${r.cover}s linear forwards`}}
     if(runningKind==="error")return;
     /* (beta.12) Linux / Steam Deck has no Home menu (the Steam button is Steam's): it says the hold that closes the game (main/linuxpad.js) */
-    clearTimeout(launchTimer);launchTimer=setTimeout(()=>note(window.bsPlatform&&bsPlatform.os==="linux"?`Playing · to come back here, hold ${padWord("view")} + ${padWord("menu")} for a moment`:cfgInfo&&cfgInfo.config.ui.homeMenu===false?"Playing · close the game to come back here":`Playing · press ${padWord("guide")} for the Home menu`),1800);
+    clearTimeout(launchTimer);launchTimer=setTimeout(()=>note(window.bsPlatform&&bsPlatform.os==="linux"?`Playing · to come back here, hold ${padWord("view")} + ${padWord("menu")} for a moment`:cfgInfo&&cfgInfo.config.ui.homeMenu===false?"Playing · close the game to come back here":`Playing · hold Share / View, press ${padWord("guide")}, or Ctrl+Shift+F12 for Tome`),1800);
   }catch(err){clearTimeout(insertT);clearTimeout(launchTimer);hideInsert();note([String(err&&err.message||err)," ",{br:1},"Press ",{b:btnWord("back")}," or ",{b:"Esc"}," to go back."],true);runningKind="error"}
 }
 // (beta.12) Seamless play: a Steam or store game that Tome watches (main/gamewatch.js). The starting screen stays up
