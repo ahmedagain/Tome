@@ -98,6 +98,12 @@ jobs:
           $p = Start-Process -FilePath $setup -ArgumentList '/S',"/D=$dir" -PassThru -Wait
           if ($p.ExitCode -ne 0 -or (Get-Content (Join-Path $dir 'data/preserve-test.txt') -Raw).Trim() -ne 'keep this' -or (Get-Content (Join-Path $dir 'reports/preserve-test.txt') -Raw).Trim() -ne 'keep report') { throw 'Reinstall failed to preserve user files' }
           if ((Get-FileHash (Join-Path $dir 'Tome.exe')).Hash -ne (Get-FileHash dist/Tome.exe).Hash) { throw 'Installed application differs from built executable' }
+      - name: Test actual NSIS update staging, rollback and preservation
+        shell: pwsh
+        run: |
+          $env:TOME_TEST_SETUP = (Resolve-Path dist/Tome-Setup.exe).Path
+          node --test tests/setup-update.test.js
+          if ($LASTEXITCODE -ne 0) { throw 'NSIS update tests failed' }
       - name: Test installed executable, fresh setup and external game session
         shell: pwsh
         run: |

@@ -59,7 +59,7 @@ function pickAsset(release, { platform = process.platform, arch = process.arch, 
 
 // ---------- downloading ----------
 function hostOk(u, o) {
-  if (u.username || u.password) return false;
+  if (u.username || u.password || (u.port && !o.testHttp)) return false;
   const list = o.hosts || HOSTS, is = h => list.some(p => (p instanceof RegExp ? p.test(h) : String(p).toLowerCase() === h.toLowerCase()));
   if (u.protocol === 'https:') return is(u.hostname);
   return u.protocol === 'http:' && !!o.testHttp && is(u.hostname); // (tests only: a local server)
@@ -256,7 +256,7 @@ function windowsScript(o) {
   L.push('function Say([string]$m) { try { [IO.File]::AppendAllText($log, ((Get-Date).ToString("s") + " " + $m + "`r`n")) } catch {} }');
   L.push(`Say ${psq(`${o.kind || 'update'} helper started: ${o.from || ''} -> ${o.to || ''}`)}`);
   L.push('$waitFailed = $false');
-  L.push(`$p = Get-Process -Id ${+o.waitPid || 0} -ErrorAction SilentlyContinue; if ($p) { try { if (!$p.WaitForExit(180000)) { $waitFailed = $true } } catch { $waitFailed = $true } }`);
+  if(o.waitPid) L.push(`$p = Get-Process -Id ${+o.waitPid || 0} -ErrorAction SilentlyContinue; if ($p) { try { if (!$p.WaitForExit(180000)) { $waitFailed = $true } } catch { $waitFailed = $true } }`);
   if (o.stubPid && o.stubExe) L.push(`try { $p = Get-Process -Id ${+o.stubPid} -ErrorAction Stop; if ($p.Path -and ($p.Path -ieq ${psq(o.stubExe)})) { if (!$p.WaitForExit(120000)) { $waitFailed = $true } } } catch {}`);
   L.push('Start-Sleep -Milliseconds 600');
   L.push(`function Put([string]$src, [string]$dst) { for ($i = 0; ; $i++) { try { [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($dst)); [IO.File]::Copy($src, $dst, $true); return } catch { if ($i -ge ${o.retries != null ? Math.max(0, +o.retries | 0) : 40}) { throw }; Start-Sleep -Milliseconds 500 } } }`);
