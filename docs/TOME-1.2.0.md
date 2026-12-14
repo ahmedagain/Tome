@@ -1,4 +1,4 @@
-# Tome 1.2.0 — Switch-inspired library and management
+# Tome 0.1.0 — Switch-inspired library and management
 
 ## Goal
 Keep the name Tome and the physical-collection identity. Replace the awkward Windows Home layout with a Mango-inspired console carousel and all-games grid, retaining existing console shelves, cases, spines, manuals, museum, and launch transitions. Use subtle Aero-like glass, user-selected themes, clear focus, and consistent controller navigation. The retired Tome theme stays retired.
@@ -22,7 +22,7 @@ Keep the name Tome and the physical-collection identity. Replace the awkward Win
 | Graphics | graphics.rs, GraphicsView.tsx, runtimes.rs | Global graphics presets, explicit INI linking and opt-out for supported native titles added; full adapter coverage and local runtime vault outstanding |
 | Launch | launcher/*, emulation/* | Preserve Tome emulator support; manually registered native recomp path and history added; adapter discovery, preparation, graceful-stop verification and optional pinned gopher64/ares still outstanding |
 | Artwork | artwork/*, CoverArt.tsx | Keep Tome physical art and artwork studio; add official-cover provider and offline thumbnail cache |
-| Updates | self_update/*, updater/*, UpdatesModal.tsx | Per-game releases plus verified app update/restart; optional signed delta tied to exact base; full installer fallback |
+| Updates | self_update/*, updater/*, UpdatesModal.tsx | Per-game releases plus verified app update/restart; optional checksum-verified delta tied to exact base; full installer fallback; generation not automated |
 | Diagnostics | diagnostics/*, GameDiagnosticsTab.tsx | Controller backend and slot diagnosis, game logs and anonymized reports |
 | Settings | settings/*, SetupGuide.tsx | Folder/drive wizard, console toggles, per-game overrides, optional sounds and localization |
 
@@ -35,8 +35,8 @@ Keep the name Tome and the physical-collection identity. Replace the awkward Win
 
 ## Current branch implementation
 - Home carousel + grid, persisted view, search/add buttons and play/details/inspect/favorite dock. Keyboard F or controller Y tap toggles Home view (hold Y still favorites); shoulder buttons page Home; console shelf controls unchanged.
-- Folder mod manager exposed in Details > Your copy and More. User explicitly selects actual per-game folder. Local folder import stages before publish; disable/enable moves whole directories into/out of an adjacent .tome-disabled folder. No destructive delete, no arbitrary automatic DLC installation, ZIP import added; no native INI support yet. Launch/restart guard while manager open; kid mode blocked.
-- Added source-level Home view and folder-mod tests, wired Windows CI. JS syntax checked; Windows GUI, game compatibility and packaged CI require verification. Keep v1.1.3 version metadata until release gate passes.
+- Folder mod manager exposed in Details > Your copy and More. User explicitly selects actual per-game folder. Local folder import stages before publish; disable/enable moves whole directories into/out of an adjacent .tome-disabled folder. No destructive delete, no arbitrary automatic DLC installation, ZIP import and selected native INI support added. Launch/restart guard while manager open; kid mode blocked.
+- Added source-level Home view and folder-mod tests, wired Windows CI. JS syntax checked; Windows GUI, game compatibility and packaged CI require verification. The owner requested a v0.1.0 preview release despite remaining feature and hardware validation gates.
 
 ## Release gates
 1. Windows packaged smoke, existing test suite and mod tests pass; Home with zero/one/large libraries and missing art, theme changes, scaling, reduced motion, keyboard, Xbox, DualSense and Switch controllers.
@@ -44,7 +44,7 @@ Keep the name Tome and the physical-collection identity. Replace the awkward Win
 3. Add native recomp schema, manifest and launch integration; verify real supported games; scanner cannot treat DLC, update files or arbitrary executables as base games.
 4. Complete adapter-specific mods, save backups, game install/update catalog, graphics/diagnostics and safe self-update delta. Never claim unsupported engine operations work.
 5. Verify migration from existing installs; protect saves/settings and rollback; no unpublished game binaries or keys.
-6. Update package/lock/README/What's New together to 1.2.0 and publish only after successful review and packaging.
+6. Package, lock, README and What's New use v0.1.0. Publish only after automated Windows packaging and validation; remaining hardware and feature gates are explicitly outstanding.
 
 ## Sources
 - https://github.com/therealshulgin/mango/tree/80b03887b5ff02e01a2cdfeddafa1514d2a53b5b

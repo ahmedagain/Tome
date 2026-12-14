@@ -5,53 +5,69 @@
 // { version (Windows / Linux), android (the Android build with the same changes, if any), date, title, highlights[],
 //   sections: [{ h, items: [[headline, more]] }] }; newest first.
 window.BS_WHATSNEW = [
-  {tome:true,version:'1.1.3',title:'Tome v1.1.3 — your collection, add-ons and in-app updates',
-    highlights:['Home becomes an all-games library with a preview panel','Subtle Aero glass styling; old Tome theme removed','Per-game add-on folders and verified in-app setup updates','Controller detection now distinguishes XInput from native PlayStation/Nintendo HID'],
-    platforms:['Windows preview. New UI and self-update still require Windows validation.'],
-    sections:[{h:'Library',items:[['Home','Browse every visible game with a controller or keyboard, preview artwork and details, and play directly. Console tabs retain their 3D shelves.'],['Visuals','Subtle glass, highlights and blue-green accents. Midnight replaces the retired Tome theme; other themes stay selected.'],['Add-ons & DLC','Link a per-game folder in Your copy, inspect candidate packages or open the native emulator to install them. Full extracted matching Switch 2 updates can be selected directly. Linked packages are not automatically installed.']]},{h:'Updates',items:[['Update now','Download the verified official NSIS installer, stage it separately, replace only application files with backup/rollback, then restart when no game is active. Full setup download for now; no delta packages. Upgrade to this version manually once.']]}]
-  },
   {
-    tome: true, version: '1.1.2', title: 'Tome v1.1.2 — controller repair',
-    highlights: ['Improved controller focus handoff to games','Controller mapping submenu for the running emulator','Dolphin XInput slot and face-button remapping'],
-    platforms: ['Windows preview. Hardware testing remains required.'],
-    sections: [{h:'Controllers',items:[['Game focus','Tome steps aside before handing off focus and retries if Windows leaves focus on Tome.'],['Mapping','Choose the controller slot, four face-button mappings and Wii Remote type for Dolphin. Apply and quit safely before relaunching. A new unconfigured Dolphin setup can use a single detected XInput controller.'],['Native mapping','Other emulators and native HID controllers use the emulator’s own settings via the in-game submenu; this stops the game first. Save your progress. No universal virtual controller driver is installed.']]}]
-  },
-  {
-    tome: true, version: '1.1.1', title: 'Tome v1.1.1',
-    highlights: ['Removed emulator cases from game shelves', 'In-game control centre with Share / View and a keyboard shortcut', 'Game session settings and expanded application regression tests'],
-    platforms: ['Windows preview; NSIS setup only. Real controller and emulator compatibility still require testing.'],
-    sections: [{ h: 'Playing games', items: [['Control centre', 'Hold Share / Create / View, tap PS / Guide, or press Ctrl+Shift+F12. The overlay takes focus, then Resume returns to the existing game process.'], ['Game settings', 'Change this session’s overlay layout and reduced motion; see the running emulator and control hints. Native emulator embedding, universal mods and per-emulator live graphics controls are not implemented.'], ['Game shelves', 'Emulator shortcuts have been removed. Use Emulator & advanced to open the program separately.']]}, {h:'Windows and testing',items:[['Installer','NSIS Tome-Setup.exe is the sole manually uploaded release asset.'],['Verification','CI tests source, installer, library and game-session behaviour, including a real external test window. Physical controller and real gameplay coverage remains outstanding.']]}]
-  },
-  {
-    tome: true, version: '1.1.0-alpha.1', title: 'Tome 1.1.0 Alpha 1 — integrated emulator downloads',
-    highlights: ['Download emulators for every console shelf, including Eglantine, RPCS3 and Dolphin', 'Choose available emulator alternatives in Emulator & advanced or first-run setup', 'Official source validation, progress and existing installation preservation'],
-    platforms: ['Experimental Windows x64 prerelease. Live downloads and actual gameplay remain unverified.'],
-    sections: [{ h: 'Emulator acquisition', items: [['Catalogue', 'Dolphin, RetroArch, Cemu, Eden, Eglantine, PPSSPP, PCSX2, RPCS3, shadPS4, Kyty, Xenia, xemu, Azahar, DuckStation, melonDS, RMG, mGBA, VisualBoyAdvance-M and Flycast. The existing per-console RetroArch core downloads are retained.'], ['Where to find it', 'Settings → Consoles → Emulator & advanced and the initial setup page for missing emulators. Choose an available provider; the emulator path is selected once downloaded.'], ['Download checks', 'Fixed official sources, bounded archive sizes, GitHub SHA-256 digests when supplied, archive path/type validation and staged installation. Existing folders are preserved.'], ['Known limitations', 'Other forks such as Ryubing and Citron still require manual selection until an official archive source is verified. Application self-update and remaining roadmap requirements are outstanding.']]}]
-  },
-  {
-    tome: true, version: '1.0.0-alpha.1', title: 'Tome 1.0.0 Alpha 1',
-    highlights: ['Aligned application and release version information', 'Improved update version validation and stable-channel filtering', 'Windows folder setup and existing library features'],
-    platforms: ['Windows alpha; full controller and emulator validation is still outstanding.'],
-    sections: [{ h: 'Release readiness', items: [['Version', 'The executable and release metadata now identify this build as 1.0.0-alpha.1, an experimental prerelease before the final 1.0.0.'], ['Updates', 'Version detection rejects malformed tags and filters prereleases on stable-version builds and ignores ambiguous stable-looking prerelease tags on explicitly versioned alpha builds. Automatic update installation remains disabled; use the official release page.'], ['Known limitations', 'Integrated standalone emulator acquisition and other roadmap features remain incomplete or unverified. Ryubing and physical controller and gameplay coverage still require testing.']] }]
-  },
-  {
-    tome: true, version: '0.1.2', title: 'Folder setup and launch diagnostics',
-    highlights: ['Choose where Tome is installed with Tome-Setup.exe', 'Tome-named logs and problem reports stay in the installation folder', 'Report emulator exits before gameplay and record launch diagnostics'],
-    platforms: ['Windows preview; physical emulator validation still required.'],
-    sections: [{ h: 'Windows', items: [['Setup', 'Choose a dedicated writable folder; the setup places Tome.exe beside data and reports, and does not remove existing data on reinstall.'], ['Diagnostics', 'New logs use data/tome.log; existing legacy logs are retained or migrated. Reports are saved inside Tome/reports.'], ['Game launches', 'Capture bounded emulator error output and show a useful error when an emulator exits during its loading cover. The actual Ryubing failure still requires an emulator retest.'], ['Branding', 'Use Tome labels for new settings backups, reports and focus logs while keeping compatibility with older settings.']] }]
-  },
-  {
-    tome: true, version: '0.1.1', title: 'Branding and startup refinement',
-    highlights: ['Tome theme and coordinated interface typography', 'Book-and-disc startup mark and reduced-motion support', 'Correct desktop release history and remaining branding labels'],
-    platforms: ['Windows preview; Linux and Android remain unvalidated.'],
-    sections: [{ h: 'Windows', items: [['Tome theme', 'New installations use the sage and ivory theme. Existing saved theme selections are preserved.'], ['Startup', 'The icon and tagline accompany the startup animation; reduced motion skips the logo sweep.'], ['Release information', 'Show only Tome desktop versions in patch notes and provide accurate manual update instructions.'], ['Validation', 'Expanded regression checks for theme defaults, release metadata and packaged startup.']] }]
-  },
-  {
-    tome: true, version: '0.1.0', title: 'Welcome to Tome',
-    highlights: ['Original Tome identity and startup animation', 'Portable Windows executable', 'Dedicated Tome release page'],
-    platforms: ['Windows is the initial release target. Linux and Android remain unvalidated.'],
-    sections: [{ h: 'Foundation', items: [['Tome identity', 'An original book-and-disc icon and warm sage and ivory startup palette.'], ['Updates', 'Download new builds from the Tome release page. In-app installation is deferred.']] }]
-  },
+  "tome": true,
+  "version": "0.1.0",
+  "title": "Tome v0.1.0 — A library of worlds",
+  "highlights": [
+    "Switch-inspired Home carousel and all-games grid, with classic console shelves",
+    "Native recompilation catalog, mod tools, save snapshots and graphics presets",
+    "Verified in-app updates with automatic restart and optional exact-base patches",
+    "Subtle Aero styling, custom themes and controller diagnostics"
+  ],
+  "platforms": [
+    "Experimental Windows x64 preview. Physical controller, emulator and native-project compatibility is not fully verified. Linux and Android are not supported release targets."
+  ],
+  "sections": [
+    {
+      "h": "Your library",
+      "items": [
+        [
+          "Home",
+          "Browse the entire visible collection in carousel or grid views. Individual console shelves retain their physical cases, artwork, manuals and inspection."
+        ],
+        [
+          "Add-ons & DLC",
+          "Link existing per-game folders and use supported native installation workflows. Linked packages are not universally installed automatically."
+        ]
+      ]
+    },
+    {
+      "h": "Game management",
+      "items": [
+        [
+          "Native projects",
+          "Register a trusted built executable, browse an offline project directory and extract eligible checksum-verified ZIP releases. Project-specific preparation remains manual."
+        ],
+        [
+          "Mods",
+          "Import folders or bounded ZIPs; toggle folder mods and edit native load order for supported INIs."
+        ],
+        [
+          "Saves and graphics",
+          "Link per-game save folders for local snapshots and protected restoration. Supported native INIs can use global graphics presets."
+        ]
+      ]
+    },
+    {
+      "h": "Updates and limitations",
+      "items": [
+        [
+          "Version reset",
+          "Install v0.1.0 manually if moving from an earlier 1.x preview; ordinary version comparison will not offer a lower version as an update."
+        ],
+        [
+          "In-app updates",
+          "Verified official packages, staged replacement, rollback and restart when no game is running. Exact-base delta support uses a full installer fallback when no suitable patch exists."
+        ],
+        [
+          "Compatibility",
+          "Controller behavior, automatic DLC installation and project-specific setup remain incomplete. Back up your data before installing this unsigned preview."
+        ]
+      ]
+    }
+  ]
+},
   {
     // (android: the Thor's APK for this round calls itself 1.82.0-beta.14 too; it gets Everywhere + Android)
     version: '1.82.0-beta.14', android: '1.82.0-beta.14', date: '2026-11-11', title: 'New themes and sounds, a new Details page, and Xbox 360 and PS3 achievements',
