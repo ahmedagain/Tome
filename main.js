@@ -379,11 +379,19 @@ function createWindow() {
       checking = true;
       try {
         const status = await smokeWindow.webContents.executeJavaScript("({ title: document.title, bridge: !!window.boxshelf, setup: document.getElementById('setup')?.getAttribute('aria-hidden') === 'false', shelf: !!document.getElementById('scene'), splashGone: !document.getElementById('splash'), theme: document.body.classList.contains('theme-tome'), brand: !!document.querySelector('.su-brand')?.textContent.includes('Tome') })");
-        if (status.title === 'Tome' && status.bridge && status.setup && status.shelf && status.splashGone && status.theme && status.brand) finishSmoke(smokeErrors.length === 0, status);
+        if (status.title === 'Tome' && status.bridge && status.setup && status.shelf && status.splashGone && status.theme && status.brand) {
+          status.session = await require('./main/session-smoke').run({
+            app, BrowserWindow, launcher, padwatch, homemenu, watchPad, stepAside, stepIn,
+            mainWindow: smokeWindow, isShortcutRegistered: () => globalShortcut.isRegistered(SESSION_ACCELERATOR),
+            endShortcut: () => sessionShortcut(false), onExit: info => onExit(info),
+            begin: () => { runKind = 'game'; pendingPower = null; }
+          });
+          finishSmoke(smokeErrors.length === 0, status);
+        }
       } catch (e) { finishSmoke(false, String(e.message || e)); }
       finally { checking = false; }
     }, 500);
-    const deadline = setTimeout(() => finishSmoke(false, 'Fresh setup did not open in 60 seconds'), 60000);
+    const deadline = setTimeout(() => finishSmoke(false, 'Packaged startup or session checks timed out'), 110000);
   }
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -613,7 +621,7 @@ function coverWhileStarting(seconds) {
     padwatch.front();
     // step aside without the minimize animation (the game is already fullscreen behind us); bringBack shows us again
     stepAside(); seamless.mark('cover down');
-    homemenu.ready(); setTimeout(() => { if (launcher.isRunning()) { padwatch.front(); homemenu.raise(); } }, 1500);
+    homemenu.ready(); setTimeout(() => { if (launcher.isRunning()) { if (!homemenu.isOpen()) padwatch.front(); homemenu.raise(); } }, 1500);
     }, 300);
   };
   // lifts when the game's window is up and fullscreen (padwatch GAMEFS → liftCover), or after `seconds` at the latest
@@ -1744,7 +1752,7 @@ async function launchGameNow(systemId, file, sc) {
   // no launch cover: still make sure the game ends up in front once its window exists
   const seq = ++noCoverSeq; // a quick quit and relaunch must not let this launch's timers act on the next game
   const qs = quitSeq; // (nor during a Quit: the game must not be pulled over the quit cover)
-  if (!(cover > 0)) for (const ms of [2500, 4500]) setTimeout(() => { if (seq === noCoverSeq && qs === quitSeq && launcher.isRunning()) { padwatch.front(); homemenu.ready(); homemenu.raise(); } }, ms);
+  if (!(cover > 0)) for (const ms of [2500, 4500]) setTimeout(() => { if (seq === noCoverSeq && qs === quitSeq && launcher.isRunning()) { if (!homemenu.isOpen()) padwatch.front(); homemenu.ready(); homemenu.raise(); } }, ms);
   return { ...r, cover };
 }
 // (beta.12, Windows) Play through RocketLauncher (docs/ROCKETLAUNCHER-PLAN.md): it brings its fade, bezels and pause menu

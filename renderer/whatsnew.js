@@ -6,6 +6,12 @@
 //   sections: [{ h, items: [[headline, more]] }] }; newest first.
 window.BS_WHATSNEW = [
   {
+    tome: true, version: '1.1.1', title: 'Tome v1.1.1',
+    highlights: ['Removed emulator cases from game shelves', 'In-game control centre with Share / View and a keyboard shortcut', 'Game session settings and expanded application regression tests'],
+    platforms: ['Windows preview; NSIS setup only. Real controller and emulator compatibility still require testing.'],
+    sections: [{ h: 'Playing games', items: [['Control centre', 'Hold Share / Create / View, tap PS / Guide, or press Ctrl+Shift+F12. The overlay takes focus, then Resume returns to the existing game process.'], ['Game settings', 'Change this session’s overlay layout and reduced motion; see the running emulator and control hints. Native emulator embedding, universal mods and per-emulator live graphics controls are not implemented.'], ['Game shelves', 'Emulator shortcuts have been removed. Use Emulator & advanced to open the program separately.']]}, {h:'Windows and testing',items:[['Installer','NSIS Tome-Setup.exe is the sole manually uploaded release asset.'],['Verification','CI tests source, installer, library and game-session behaviour, including a real external test window. Physical controller and real gameplay coverage remains outstanding.']]}]
+  },
+  {
     tome: true, version: '1.1.0-alpha.1', title: 'Tome 1.1.0 Alpha 1 — integrated emulator downloads',
     highlights: ['Download emulators for every console shelf, including Eglantine, RPCS3 and Dolphin', 'Choose available emulator alternatives in Emulator & advanced or first-run setup', 'Official source validation, progress and existing installation preservation'],
     platforms: ['Experimental Windows x64 prerelease. Live downloads and actual gameplay remain unverified.'],

@@ -1,5 +1,4 @@
-// The in-game Home menu: a transparent overlay window over the running emulator (it never takes focus, so the game
-// stays fullscreen and keeps receiving keys). The XInput helper (padwatch) reports the Home trigger and, while the
+// The in-game Home menu: a transparent overlay over the running emulator. The overlay takes focus while open and returns it on Resume. The XInput helper (padwatch) reports the Home trigger and, while the
 // menu is open, the controller buttons; this module shows the menu, pauses the game and sends the emulator's own
 // hotkeys for the chosen action.
 const path = require('path');
@@ -89,10 +88,9 @@ const overApp = () => !!(session && session.meta && session.meta.systemId === 'm
 // (beta.14) Azahar draws its fullscreen game with OpenGL, which the graphics driver (NVIDIA at least) shows in exclusive
 // mode: no window can show over it, so the Home menu opened and paused the game but stayed invisible. The menu takes the
 // focus there too once the game is paused (the game drops out of exclusive mode) and gives it back on Resume.
-const FOCUS_KINDS = new Set(['azahar']);
 const grabsFocus = () => !!session; // all running sessions need a keyboard-accessible control centre
 function takeFocus() { if (!grabsFocus() || !win || win.isDestroyed()) return; try { win.setFocusable(true); win.focus(); const b = win.getNativeWindowHandle(); padwatch.focusOnce(b.length >= 8 ? b.readBigUInt64LE(0).toString() : String(b.readUInt32LE(0))); } catch (e) { log('home menu focus', e.message); } }
-function giveBack(s) { if (session !== s || !s || s.open) return; try { if (win && !win.isDestroyed()) { win.setFocusable(false); win.hide(); } } catch {} padwatch.front(overApp()); } // (the pointer stays where it was)
+function giveBack(s) { if (session !== s || !s || s.open) return; try { if (win && !win.isDestroyed()) { win.setFocusable(false); } } catch {} padwatch.front(overApp()); } // (the pointer stays where it was)
 function showWin() { const w = ensureWindow(); clearTimeout(hideT); w.setAlwaysOnTop(true, 'screen-saver'); if (!w.isVisible()) w.showInactive(); w.moveTop(); }
 // (beta.14) while the menu is open it takes the mouse and touch too (it lets them through to the game when closed)
 function mouse(on) { try { if (win && !win.isDestroyed()) win.setIgnoreMouseEvents(!on); } catch {} }
@@ -136,7 +134,7 @@ async function open() {
   if (win.webContents.isLoading()) win.webContents.once('did-finish-load', send); else send();
   achCheck(s);
   if (!s.ready) { s.pausePending = true; log('home menu: open', m.title || '', '(game still starting: pauses when its window is up)'); return; }
-  await pauseNow(s);
+  s.pauseTask = pauseNow(s); await s.pauseTask;
 }
 // (beta.14) Achievements: whether the game has any is asked once per game, the first time the menu opens over it (no work
 // while it simply plays); the item joins the open menu when the answer comes (at once, usually: it's read from this PC)
@@ -163,7 +161,7 @@ async function pauseNow(s) {
     s.paused = ok;
     if (win && !win.isDestroyed()) win.webContents.send('home:paused', ok);
   } finally { s.pausing = false; } }
-  if (session === s && s.open && !overApp() && grabsFocus()) { showWin(); takeFocus(); }
+  if (session === s && s.open && grabsFocus()) { showWin(); takeFocus(); }
   log('home menu: open', m.title || '', s.paused ? '(paused)' : k.pause ? '(could not pause)' : '', s.open && grabsFocus() && !overApp() ? '(menu took the focus)' : '');
 }
 // The PC woke from a Sleep chosen in this menu: the game was left paused for the menu's Resume, so the menu comes back
@@ -178,7 +176,7 @@ function woke() {
 // starting is brought back on top of the game (which just came to the front) and the game is paused now.
 function ready() {
   const s = session; if (!s || s.ready) return; s.ready = true;
-  if (s.open) { showWin(); setTimeout(() => { if (session === s && s.open) showWin(); }, 400); if (s.pausePending) { s.pausePending = false; pauseNow(s).catch(e => log('home menu pause', e.message)); } else takeFocus(); }
+  if (s.open) { showWin(); setTimeout(() => { if (session === s && s.open) showWin(); }, 400); if (s.pausePending) { s.pausePending = false; s.pauseTask = pauseNow(s).catch(e => log('home menu pause', e.message)); } else takeFocus(); }
 }
 // keep the menu above Boxshelf's own loading screen while that screen is re-asserting itself on top
 function raise() { if (isOpen() && win && !win.isDestroyed()) { try { win.moveTop(); } catch {} } }
@@ -209,6 +207,8 @@ async function act(action) {
   mouse(false); s.closing = true; s.open = false; padwatch.setMenu(false);
   // Keep the same session through async key delivery; a late callback must never touch the next game. // back to the app behind (quitting closes it anyway; after Sleep the app must have it again on waking, not the hidden menu)
   const k = s.keys, keys = [];
+  if (s.pauseTask) { try { await s.pauseTask; } catch(e) { log('home menu pause:', e.message); } }
+  if (session !== s) return;
   if (action === 'quit') { log('home menu: quit'); hideWinSoon(250); onQuit(); return; }
   // Restart / Shut down from a game: close it properly first; the power action runs once it has exited
   if (action === 'restart' || action === 'shutdown') { log('home menu:', action, '(closing the game first)'); hideWinSoon(250); onQuit(action); return; }
@@ -218,7 +218,7 @@ async function act(action) {
   const unpause = s.paused; if (unpause) { if (keys.length) keys.push('wait150'); keys.push(k.pause); }
   // the screenshot must not catch the menu: let the panel slide away first
   if (action === 'shot') await new Promise(r => setTimeout(r, 380));
-  const ok = keys.length ? await padwatch.sendKeys(keys) : true;
+  let ok = true; try { if (keys.length) ok = await padwatch.sendKeys(keys); } catch(e) { ok = false; log('home menu hotkeys:',e.message); }
   if (session !== s) return;
   if (ok && unpause) s.paused = false; // only once the unpause key really went through
   const alive_ = win && !win.isDestroyed();
