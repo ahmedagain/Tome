@@ -182,4 +182,6 @@ async function install(id,root,progress=()=>{}){
     return {exe:path.join(dest,rel),version:asset.version,reused:false};
   }finally{if(stage)await fsp.rm(stage,{recursive:true,force:true}).catch(()=>{});active=false;}
 }
-module.exports={providerFor,optionsFor,githubAsset,PROVIDERS,allowed,dolphinAsset,archivePath,validateListing,install};
+async function latestProjectRelease(repo,signal){if(!/^[\w.-]+\/[\w.-]+$/.test(repo))throw Error('Invalid project repository.');return readMetadata('https://api.github.com/repos/'+repo+'/releases/latest',['api.github.com'],signal)}
+async function downloadVerifiedRelease(asset,file,progress,signal){if(!asset||!asset.sha256||!/^[0-9a-f]{64}$/.test(asset.sha256)||!Number.isSafeInteger(asset.size)||asset.size<=0||asset.size>MAX)throw Error('A verified release checksum and size are required.');return download(asset.url,GH_HOSTS,file,progress,signal,asset)}
+module.exports={providerFor,optionsFor,githubAsset,PROVIDERS,allowed,dolphinAsset,archivePath,validateListing,install,latestProjectRelease,downloadVerifiedRelease};

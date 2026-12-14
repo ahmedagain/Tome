@@ -34,9 +34,19 @@
   <div class="sel-halo"></div>
 
   <div id="scene"><div id="track"></div></div>
-  <section id="homeLibrary" hidden aria-label="All games">
-    <div class="home-collection"><div class="home-heading"><div><div class="home-eyebrow">TOME / COLLECTION</div><h1>All games</h1><p id="homeTotal"></p></div><div class="home-pages"><button type="button" id="homePrev" aria-label="Previous page">‹</button><button type="button" id="homeNext" aria-label="Next page">›</button></div></div><div id="homeGrid" class="home-grid"></div></div>
-    <aside class="home-preview"><div class="home-eyebrow" id="homePreviewConsole"></div><h2 id="homePreviewTitle"></h2><img id="homePreviewArt" alt="" hidden><p id="homePreviewDesc"></p><div class="home-preview-actions"><button class="btn primary" id="homePreviewPlay" type="button">Play</button><button class="btn" id="homePreviewDetails" type="button">Game details</button><button class="btn primary" id="homePreviewSetup" type="button" hidden>Add games</button></div><div class="home-preview-foot">Your library, one place.</div></aside>
+  <section id="homeLibrary" hidden aria-label="Home — all games">
+    <div class="home-collection">
+      <div class="home-heading">
+        <div><div class="home-eyebrow">YOUR COLLECTION</div><h1>All games</h1><p id="homeTotal" aria-live="polite"></p></div>
+        <div class="home-toolbar"><button class="btn" id="homeSearch" type="button">Search</button><button class="btn" id="homeAdd" type="button">+ Add games</button><button class="btn" id="homeRecomp" type="button" hidden>+ Recomp</button><button class="btn" id="homeCatalog" type="button" hidden>Catalog</button><button class="btn" id="homeGraphics" type="button" hidden>Graphics</button><button class="btn" id="homeViewToggle" type="button" aria-pressed="false">Grid</button><div class="home-pages"><button type="button" id="homePrev" aria-label="Previous games">‹</button><button type="button" id="homeNext" aria-label="Next games">›</button></div></div>
+      </div>
+      <div id="homeGrid" class="home-grid"></div>
+    </div>
+    <aside class="home-preview">
+      <img id="homePreviewArt" alt="" hidden>
+      <div class="home-preview-copy"><div class="home-eyebrow" id="homePreviewConsole"></div><h2 id="homePreviewTitle"></h2><p id="homePreviewDesc"></p></div>
+      <div class="home-preview-actions"><button class="btn primary" id="homePreviewPlay" type="button">▶ Play</button><button class="btn" id="homePreviewDetails" type="button">Details</button><button class="btn" id="homeInspect" type="button">Inspect case</button><button class="btn" id="homeFavorite" type="button">♡ Favorite</button><button class="btn primary" id="homePreviewSetup" type="button" hidden>Add games</button></div>
+    </aside>
   </section>
 
   <div class="empty" id="empty" hidden>

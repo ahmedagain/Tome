@@ -34,3 +34,11 @@ test('Home includes never-played games, deduplicates favorites and retains conso
   assert.deepEqual(Array.from(home.items,x=>x.id),['z','b','a']);assert.equal(context.shelves[0],home);assert.equal(context.shelves[1],sh1);assert.equal(context.shelves[2],sh2);
   assert.equal(sh1.items.length,2);assert.equal(sh2.items.length,2);assert.equal(a._shelf,1);
 });
+
+test('Home view toggle persists and switches the carousel/grid without rebuilding the library',()=>{
+  const src=fs.readFileSync(path.join(__dirname,'../renderer/app.js'),'utf8'),from=src.indexOf('const HOME_COLS=5,HOME_PAGE=15,HOME_CAROUSEL=7;'),to=src.indexOf('function build(){',from);
+  assert.ok(from>=0&&to>from);let saved=0,rerendered=0;const home={items:Array.from({length:30},(_,i)=>({id:i}))},ctx={ANDROID:false,HOME:home,cur:()=>home,mode:'browse',cfgInfo:{config:{ui:{}}},api:{saveConfig:()=>{saved++;return Promise.resolve()}},renderHints:()=>{rerendered++},play_:()=>{},sel:10,go:i=>{ctx.sel=i}};
+  vm.runInNewContext(src.slice(from,to)+'\nhomeGrid=()=>{};',ctx);
+  assert.equal(ctx.homeView(),'carousel');ctx.homePage(1);assert.equal(ctx.sel,17);ctx.homeToggleView();assert.equal(ctx.homeView(),'grid');ctx.homeVertical(-1);assert.equal(ctx.sel,12);ctx.homePage(1);assert.equal(ctx.sel,27);assert.equal(saved,1);assert.equal(rerendered,1);
+  const cfg=config.defaults();assert.equal(cfg.ui.homeLibraryView,'carousel');cfg.ui.homeLibraryView='grid';assert.equal(config.normalize(cfg).ui.homeLibraryView,'grid');cfg.ui.homeLibraryView='invalid';assert.equal(config.normalize(cfg).ui.homeLibraryView,'carousel');
+});

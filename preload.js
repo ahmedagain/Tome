@@ -196,6 +196,11 @@ contextBridge.exposeInMainWorld('boxshelf', {
   onUiScale: fn => ipcRenderer.on('ui:scale', (e, d) => fn(d)),
   chooseArt: id => call('art:choose', { id }),
   gameAddons: id => call('game:addons', { id }),
+  gameMods: (id,title) => call('game:mods', { id,title }),
+  addRecomp: () => call('game:addRecomp'),
+  recompCatalog: () => call('game:recompCatalog'),
+  recompGraphics: id => call('game:recompGraphics', {id}),
+  gameSaves: (id,title) => call('game:saves', { id,title }),
   gameEmulator: id => call('game:emulator', { id }),
   gameStatus: (id, status) => call('game:status', { id, status }), // (beta.12) Details → Your play → Status
   onWiimote: fn => ipcRenderer.on('wiimote', (e, d) => fn(d)), // the Wii remote: { x, y, seen, b, hold } / { on }

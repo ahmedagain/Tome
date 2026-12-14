@@ -57,6 +57,16 @@ function pickAsset(release, { platform = process.platform, arch = process.arch, 
   return null;
 }
 
+function pickDelta(release,full,from,repos){
+  if(!full||!SAFE_VER.test(from)||!release||!Array.isArray(release.assets))return null;
+  const name='Tome-Delta-from-'+from+'.tdelta';
+  const a=release.assets.find(x=>x&&x.name===name&&(!x.state||x.state==='uploaded'));
+  if(!a||!assetUrlOk(a.browser_download_url,repos,full.tag,name)||!Number.isSafeInteger(+a.size)||+a.size<32||+a.size>=full.size*0.9)return null;
+  const d=/^sha256:([0-9a-f]{64})$/i.exec(String(a.digest||''));
+  if(!d&&!full.sumsUrl)return null;
+  return {...full,name,size:+a.size,url:a.browser_download_url,sha256:d?d[1].toLowerCase():''};
+}
+
 // ---------- downloading ----------
 function hostOk(u, o) {
   if (u.username || u.password || (u.port && !o.testHttp)) return false;
@@ -324,4 +334,4 @@ function launch(script, { platform = process.platform, tempDir, spawn = require(
   return file;
 }
 
-module.exports = { stageSetup, pickAsset, assetUrlOk, download, sumFor, zipEntries, unzip, unpackedRoot, planWindows, safeParts, isPE, isELF, windowsScript, linuxScript, launch, SAFE_VER, HOSTS };
+module.exports = { stageSetup, pickAsset, pickDelta, assetUrlOk, download, sumFor, zipEntries, unzip, unpackedRoot, planWindows, safeParts, isPE, isELF, windowsScript, linuxScript, launch, SAFE_VER, HOSTS };

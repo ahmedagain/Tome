@@ -1,0 +1,20 @@
+'use strict';
+// Bounded ZIP32 extraction, with central-directory validation before writing anything.
+// Reject links, encryption, ZIP64, ambiguous paths, oversized entries, and corrupted data.
+const fs=require('node:fs/promises'),path=require('node:path'),zlib=require('node:zlib'),{promisify}=require('node:util');
+const inflate=promisify(zlib.inflateRaw),MAX_ARCHIVE=512*1024**2,MAX_FILE=128*1024**2,MAX_TOTAL=1024**3;
+const table=Uint32Array.from({length:256},(_,i)=>{for(let j=0;j<8;j++)i=(i&1)?(0xedb88320^(i>>>1)):(i>>>1);return i>>>0});
+function crc32(b){let c=0xffffffff;for(const x of b)c=(c>>>8)^table[(c^x)&255];return (c^0xffffffff)>>>0}
+function parts(s){const a=s.replace(/\\/g,'/').replace(/\/$/,'').split('/');if(a.length>32||a.some(x=>!x||x==='.'||x==='..'||x!==x.trim()||x.endsWith('.')||/[<>:"|?*\x00-\x1f\x7f]/.test(x)||/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(x)))throw Error('Unsafe ZIP path.');return a}
+function parse(b){if(b.length<22)throw Error('Invalid ZIP.');let end=-1;for(let i=b.length-22;i>=Math.max(0,b.length-65557);i--)if(b.readUInt32LE(i)===0x06054b50&&i+22+b.readUInt16LE(i+20)===b.length){end=i;break}if(end<0)throw Error('Missing ZIP directory.');
+ const n=b.readUInt16LE(end+10),size=b.readUInt32LE(end+12),offset=b.readUInt32LE(end+16);
+ if(b.readUInt16LE(end+4)||b.readUInt16LE(end+6)||n!==b.readUInt16LE(end+8)||!n||n>25000||offset+size!==end)throw Error('Unsupported ZIP directory.');
+ const out=[],seen=new Map();let p=offset,total=0;
+ for(let i=0;i<n;i++){if(p+46>end||b.readUInt32LE(p)!==0x02014b50)throw Error('Invalid ZIP entry.');const flags=b.readUInt16LE(p+8),method=b.readUInt16LE(p+10),crc=b.readUInt32LE(p+16),compressed=b.readUInt32LE(p+20),length=b.readUInt32LE(p+24),nl=b.readUInt16LE(p+28),el=b.readUInt16LE(p+30),cl=b.readUInt16LE(p+32),mode=b.readUInt32LE(p+38)>>>16,local=b.readUInt32LE(p+42);if(p+46+nl+el+cl>end||b.readUInt16LE(p+34)||flags&~0x080e||![0,8].includes(method)||((mode&0xf000)!==0&&(mode&0xf000)!==0x8000&&(mode&0xf000)!==0x4000)||length>MAX_FILE||(total+=length)>MAX_TOTAL)throw Error('Unsupported or oversized ZIP entry.');
+ const raw=b.subarray(p+46,p+46+nl),str=raw.toString('utf8');if(!Buffer.from(str,'utf8').equals(raw))throw Error('ZIP names must be UTF-8.');const a=parts(str),folder=/[\\/]$/.test(str);if(folder&&(length||compressed&&method===0))throw Error('Invalid ZIP directory entry.');
+ const k=a.join('/').toLowerCase();if(seen.has(k))throw Error('Duplicate ZIP path.');seen.set(k,folder);
+ if(local+30>offset||b.readUInt32LE(local)!==0x04034b50||b.readUInt16LE(local+6)!==flags||b.readUInt16LE(local+8)!==method)throw Error('Invalid ZIP local header.');const ln=b.readUInt16LE(local+26),le=b.readUInt16LE(local+28),start=local+30+ln+le;if(start+compressed>offset||!b.subarray(local+30,local+30+ln).equals(raw))throw Error('Invalid ZIP local path.');out.push({a,folder,method,crc,compressed,length,start});p+=46+nl+el+cl;
+ }if(p!==end)throw Error('Invalid ZIP central directory size.');for(const e of out)for(let i=1;i<e.a.length;i++)if(seen.get(e.a.slice(0,i).join('/').toLowerCase())===false)throw Error('ZIP file/directory conflict.');return out}
+async function extract(file,dest){const handle=await fs.open(file,'r');let b;try{const s=await handle.stat();if(!s.isFile()||s.size>MAX_ARCHIVE)throw Error('ZIP exceeds 512 MiB or is not a file.');b=await handle.readFile();if(b.length>MAX_ARCHIVE)throw Error('ZIP exceeds 512 MiB.')}finally{await handle.close()}const entries=parse(b);
+ for(const e of entries){const target=path.join(dest,...e.a);if(e.folder){await fs.mkdir(target,{recursive:true});continue}const raw=b.subarray(e.start,e.start+e.compressed);const data=e.method===0?raw:await inflate(raw,{maxOutputLength:Math.max(1,e.length)});if(data.length!==e.length||crc32(data)!==e.crc)throw Error('ZIP data integrity check failed.');await fs.mkdir(path.dirname(target),{recursive:true});await fs.writeFile(target,data,{flag:'wx'});}return entries.length}
+module.exports={extract,parse,crc32};
