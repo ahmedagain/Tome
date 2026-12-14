@@ -225,6 +225,11 @@ function setVol(v,announce){v=Math.max(0,Math.min(1,Math.round(v*20)/20));if(!cf
   clearTimeout(volSaveT);volSaveT=setTimeout(()=>{volSaveT=0;api.saveConfig(cfgInfo.config).catch(()=>{})},500)}
 function paintVol(){musTvVol();const v=curVol(),r=$("volRange");r.value=String(v);r.style.setProperty("--p",(v*100)+"%");const el=$("vol");el.classList.toggle("muted",v===0);el.classList.toggle("low",v>0&&v<.45);el.title=`Volume ${Math.round(v*100)}%`}
 $("homePrev").onclick=()=>homePage(-1);$("homeNext").onclick=()=>homePage(1);
+$("homeViewToggle").onclick=()=>{setInput("pointer");homeToggleView()};
+$("homeSearch").onclick=()=>{if(homeBrowse()&&window.BS_FIND)BS_FIND.open("pointer")};
+$("homeAdd").onclick=()=>{if(homeBrowse())Setup.open()};
+$("homeInspect").onclick=()=>{if(homeBrowse())openInspect()};
+$("homeFavorite").onclick=()=>{if(homeBrowse()&&curGame())toggleFav()};
 $("homePreviewPlay").onclick=()=>play();$("homePreviewDetails").onclick=()=>openDetails();$("homePreviewSetup").onclick=()=>Setup.open();
 $("volRange").addEventListener("input",e=>setVol(+e.target.value));
 $("volRange").addEventListener("change",()=>play_("tick",{dir:1}));
@@ -412,37 +417,56 @@ function applyCase(){const s=st(),a=app.style;a.setProperty("--case",s.caseColor
 // light record per game and mount() builds a case's elements when it comes within WIN of the selection; cases that
 // drift past WIN+4 are taken down again, so a 500-game shelf costs the same as a 30-game one.
 const WIN=()=>(fxOn?13:9)+2;
-const HOME_COLS=5,HOME_PAGE=15;
+// Tome 1.2: a console-style cover carousel, with the full library grid one action away.
+// Uses the existing shelf selection and game objects so launching, inspecting and details stay in one place.
+const HOME_COLS=5,HOME_PAGE=15,HOME_CAROUSEL=7;
 function homeBrowse(){return !ANDROID&&cur()===HOME&&mode==="browse"}
+function homeView(){return cfgInfo&&cfgInfo.config.ui.homeLibraryView==="grid"?"grid":"carousel"}
+function homeToggleView(){
+  if(!homeBrowse()||!cfgInfo)return;
+  cfgInfo.config.ui.homeLibraryView=homeView()==="grid"?"carousel":"grid";
+  api.saveConfig(cfgInfo.config).catch(()=>{});
+  homeGrid();renderHints.sig="";renderHints();play_("tick",{dir:1});
+}
 function homeGrid(){
   const host=$("homeLibrary");if(!host)return;
   const on=homeBrowse();app.classList.toggle("home-library",on);host.hidden=!on;if(!on)return;
-  const g=curGame(),items=HOME.items,page=Math.floor(sel/HOME_PAGE),start=page*HOME_PAGE,grid=$("homeGrid");
-  const sig=items.slice(start,start+HOME_PAGE).map(g=>g.id+":"+g.title+":"+String(g.art&&g.art.front||"")).join("\u0001");
-  if(grid.dataset.key!==sig||grid.dataset.page!==String(page)){
-    grid.dataset.key=sig;grid.dataset.page=String(page);grid.replaceChildren();
-    items.slice(start,start+HOME_PAGE).forEach((game,j)=>{
-      const b=document.createElement("button");b.type="button";b.className="home-cover";b.dataset.index=String(start+j);b.setAttribute("aria-label",game.title);
-      const im=document.createElement("img");im.alt="";im.loading="lazy";im.decoding="async";im.src=thumb(frontUrl(game),320);
+  const g=curGame(),items=HOME.items,view=homeView(),span=view==="grid"?HOME_PAGE:HOME_CAROUSEL;
+  const start=view==="grid"?Math.floor(sel/span)*span:Math.max(0,Math.min(sel-Math.floor(span/2),items.length-span));
+  const grid=$("homeGrid"),end=Math.min(start+span,items.length);
+  host.dataset.view=view;
+  $("homeViewToggle").textContent=view==="grid"?"Carousel":"Grid";
+  $("homeViewToggle").setAttribute("aria-pressed",String(view==="grid"));
+  const visible=items.slice(start,end);
+  const sig=JSON.stringify([view,start,visible.map(game=>[game.id,game.title,game.art&&game.art.front||"",isFav(game)])]);
+  if(grid.dataset.key!==sig){
+    grid.dataset.key=sig;grid.replaceChildren();
+    visible.forEach((game,j)=>{
+      const idx=start+j,b=document.createElement("button");b.type="button";b.className="home-cover";b.dataset.index=String(idx);b.setAttribute("aria-label",game.title);
+      const frame=document.createElement("div");frame.className="home-case";
+      const im=document.createElement("img");im.alt="";im.loading="eager";im.decoding="async";im.src=thumb(frontUrl(game),view==="grid"?320:512);
       const title=document.createElement("span");title.textContent=game.title;
-      const sub=document.createElement("small");sub.textContent=(shelfFor(game)||{}).name||"";
-      b.append(im,title,sub);b.onclick=()=>{if(!homeBrowse()||sysBusy())return;setInput("pointer");if(sel===start+j)openDetails();else go(start+j)};grid.append(b);
+      const sub=document.createElement("small");sub.textContent=(isFav(game)?"♥  ":"")+((shelfFor(game)||{}).name||"");
+      frame.append(im);b.append(frame,title,sub);
+      b.onclick=()=>{if(!homeBrowse()||sysBusy())return;setInput("pointer");if(sel===idx)play();else go(idx)};
+      b.oncontextmenu=e=>{e.preventDefault();if(!homeBrowse()||sysBusy())return;go(idx);openDetails()};
+      grid.append(b);
     });
   }
-  [...grid.children].forEach(b=>{const selected=+b.dataset.index===sel;b.classList.toggle("selected",selected);b.setAttribute("aria-current",selected?"true":"false")});
-  $("homeTotal").textContent=items.length+" games · "+(items.length?start+1:0)+"–"+Math.min(start+HOME_PAGE,items.length);
-  $("homePrev").disabled=start===0;$("homeNext").disabled=start+HOME_PAGE>=items.length;
-  const previewKey=g?String(g.id)+":"+String(g.title)+":"+String(g.art&&g.art.front||"")+":"+String(g.info&&g.info.overview||""):"empty";
+  for(const el of grid.children){const selected=+el.dataset.index===sel;el.classList.toggle("selected",selected);el.setAttribute("aria-current",String(selected))}
+  $("homeTotal").textContent=items.length+" games · "+(items.length?sel+1:0)+" of "+items.length;
+  $("homePrev").disabled=!items.length||sel===0;$("homeNext").disabled=!items.length||sel>=items.length-1;
+  const history=g&&histOf(g),previewKey=JSON.stringify(g?[g.id,g.title,g.art&&g.art.front,g.info&&g.info.overview,isFav(g),history&&history.ms]:[]);
   if(host.dataset.previewKey===previewKey)return;host.dataset.previewKey=previewKey;
   $("homePreviewTitle").textContent=g?g.title:"Your collection starts here";
-  $("homePreviewConsole").textContent=g?(shelfFor(g)||{}).name||"":"Add games through Setup";
-  $("homePreviewDesc").textContent=g?(descFor(g)||"No description available yet."):"Your games appear together here. Add a game folder to get started.";
-  const art=g&&g.info&&g.info.shots&&g.info.shots[0]||g&&g.art&&(g.art.hero||g.art.front)||g&&frontUrl(g)||"";
-  const im=$("homePreviewArt");if(art){const src=thumb(art,640);if(im.getAttribute("src")!==src)im.src=src;im.hidden=false}else{im.removeAttribute("src");im.hidden=true}
-  $("homePreviewPlay").hidden=!g;$("homePreviewDetails").hidden=!g;$("homePreviewSetup").hidden=!!g;
+  $("homePreviewConsole").textContent=g?((shelfFor(g)||{}).name||"")+(history&&history.ms?" · "+Math.max(1,Math.round(history.ms/60000))+" min played":""):"Add games through Setup";
+  $("homePreviewDesc").textContent=g?(descFor(g)||"Open game details to explore your collection."):"Add a game or folder to fill your collection.";
+  const art=g&&frontUrl(g)||"",im=$("homePreviewArt");
+  if(art){const src=thumb(art,320);if(im.getAttribute("src")!==src)im.src=src;im.hidden=false}else{im.removeAttribute("src");im.hidden=true}
+  $("homePreviewPlay").hidden=!g;$("homePreviewDetails").hidden=!g;$("homeInspect").hidden=!g;$("homeFavorite").hidden=!g;$("homeFavorite").textContent=g&&isFav(g)?"♥ Saved":"♡ Favorite";$("homePreviewSetup").hidden=!!g;
 }
-function homeVertical(d){if(homeBrowse()){if(HOME.items.length)go(sel+d*HOME_COLS);return true}return false}
-function homePage(d){if(homeBrowse()&&HOME.items.length)go(sel+d*HOME_PAGE)}
+function homeVertical(d){if(homeBrowse()){if(HOME.items.length)go(sel+d*(homeView()==="grid"?HOME_COLS:HOME_CAROUSEL));return true}return false}
+function homePage(d){if(homeBrowse()&&HOME.items.length)go(sel+d*(homeView()==="grid"?HOME_PAGE:HOME_CAROUSEL))}
 
 function build(){
   track.innerHTML="";slots=[];coverQ=[];
@@ -3953,7 +3977,7 @@ function renderHints(){pvGuard();bsCtxSoon();homeGrid();
   const usePad=showPad();const g=curGame();if(DV2&&mode==="details")dvCapGlyph(usePad);
   const es=!g&&!!emptyShelf();const sig=homeBrowse()+"|"+usePad+"|"+glyphStyle()+"|"+(g&&g.kind)+"|"+!!(g&&g.pick)+"|"+es+"|"+(mode==="details")+"|"+(mode==="details"?detailsYLab().join():"");if(sig===renderHints.sig&&$("hints").childElementCount)return;renderHints.sig=sig; // only rebuilt when something it shows changed
   const h=$("hints");h.innerHTML="";
-  if(homeBrowse()){const text=document.createElement("span");text.className="home-hint";text.textContent=usePad?"D-pad: browse · A: Play · X: Details · LT / RT: consoles · Menu: options":"Arrows: browse · Enter: Play · I: Details · Q / E: page · click tabs to switch consoles";h.append(text);return}
+  if(homeBrowse()){const text=document.createElement("span");text.className="home-hint";text.textContent=usePad?("D-pad: browse · "+okWord()+": Play · "+(glyphStyle()==="ps"?"Square":glyphStyle()==="nintendo"?"Y":"X")+": Details · "+(glyphStyle()==="ps"?"Triangle":glyphStyle()==="nintendo"?"X":"Y")+": View / hold favorite · "+padWord("L1")+" / "+padWord("R1")+": page · triggers: consoles"):"Arrows: browse · Enter: Play · I: Details · F: View · V: Inspect · Q / E: page · /: Search";h.append(text);return}
   (usePad?PAD_HINTS:HINTS).forEach(hn=>{if(hn.when&&!hn.when(rawItem()))return;const b=document.createElement("button");b.type="button";b.className="hint"+(/Letter|Shuffle/.test(hn.label)||hn.lo?" hint-lo":"");
     const keys=(usePad?hn.pad.map(glyph):hn.kbd.map(k=>`<span class="g">${k}</span>`)).join("");
     const label=hn.label==="Play"&&(es||(g&&g.kind==="setup"))?"Set up":hn.label==="Play"&&g&&(g.kind==="app"||g.kind==="emulator")?"Open":hn.label==="Play"&&g&&g.kind==="random"?(g.pick?"Play":"Pick a game"):hn.label;
@@ -4092,7 +4116,7 @@ addEventListener("keydown",e=>{
   else if(mode==="details"&&(k==="q"||k==="Q"||k==="e"||k==="E")){if(!e.repeat){dMenuClose(true);dTab(k==="q"||k==="Q"?-1:1)}} // (beta.7) Q / E: Details' tabs
   else if(k==="q"||k==="Q"||k==="PageUp"){if(homeBrowse())homePage(-1);else skip(-1)}else if(k==="e"||k==="E"||k==="PageDown"){if(homeBrowse())homePage(1);else skip(1)}
   else if(k==="z"||k==="Z")letter(-1);else if(k==="c"||k==="C")letter(1);
-  else if(k==="f"||k==="F"){if(!e.repeat)flip()}
+  else if(k==="f"||k==="F"){if(!e.repeat){if(homeBrowse())homeToggleView();else flip()}}
   else if(k==="i"||k==="I"){if(!e.repeat)(mode==="details"?closeDetails():openDetails())}
   else if((k==="t"||k==="T")&&mode==="details"){if(!e.repeat)openTrailer()}
   else if((k==="["||k==="]")&&mode==="details"&&!$("dShots").hidden)showShot(shotSel+(k==="]"?1:-1));
@@ -4492,14 +4516,14 @@ function pollBody(t){
         // Y: tap flips, hold (~half a second) favorites
         if(B(3)&&!prevBtn[3])yAt=t;
         if(B(3)&&yAt&&t-yAt>520){yAt=0;setInput("pad");toggleFav()}
-        if(!B(3)&&prevBtn[3]&&yAt){yAt=0;setInput("pad");flip()}
+        if(!B(3)&&prevBtn[3]&&yAt){yAt=0;setInput("pad");if(homeBrowse())homeToggleView();else flip()}
         prevBtn[3]=B(3);
       }
       tap(gp,9,t,()=>{if(mode==="browse"||mode==="details")qmOpen()});if(B(9)&&!prevBtn.b9At)prevBtn.b9At=t;if(B(9)&&prevBtn.b9At&&t-prevBtn.b9At>650){prevBtn.b9At=0;tapAt[9]=0;setInput("pad");openSort()}if(!B(9))prevBtn.b9At=0;tap(gp,11,t,()=>openInspect());
       /* (beta.12) the left stick's click held for a moment, on its own: Find a game (find.js). A tap is still Shuffle; held together with the right stick's click it's the quit combo, never this */
       if(B(10)&&B(11))prevBtn.b10At=Infinity;else if(B(10)&&!prevBtn.b10At)prevBtn.b10At=t;if(B(10)&&prevBtn.b10At&&t-prevBtn.b10At>600&&mode==="browse"&&window.BS_FIND){prevBtn.b10At=Infinity;tapAt[10]=0;setInput("pad");BS_FIND.open("pad")}if(!B(10))prevBtn.b10At=0;
       tap(gp,10,t,()=>shuffle());tap(gp,8,t,()=>{if(mode==="customize")closeCustomize();else if(!ANDROID&&mode==="browse")openDetails();else if(!ANDROID&&mode==="details")closeDetails();else if(mode==="browse"||mode==="details")Setup.open()}); /* (beta.12, Windows / Linux) Minus / View opens the game's Details (and closes it); Settings is in the quick menu. The Thor keeps Minus for Settings. Held: the museum, as before */if(B(8)&&!prevBtn.b8At)prevBtn.b8At=t;if(B(8)&&prevBtn.b8At&&t-prevBtn.b8At>650){prevBtn.b8At=0;tapAt[8]=0;setInput("pad");openMuseum()}if(!B(8))prevBtn.b8At=0;
-      edge(gp,4,()=>letter(-1));edge(gp,5,()=>letter(1));edge(gp,6,()=>sysStep(-1));edge(gp,7,()=>sysStep(1));
+      edge(gp,4,()=>homeBrowse()?homePage(-1):letter(-1));edge(gp,5,()=>homeBrowse()?homePage(1):letter(1));edge(gp,6,()=>sysStep(-1));edge(gp,7,()=>sysStep(1));
       const rx=ax[2]||0;
       // right stick turns the box the way Inspect does: the stick sets a target, the box eases after it, and it settles on the nearest side when you let go
       if(Math.abs(rx)>.2&&mode==="browse"&&slots[sel]){padSpinActive=true;spinT+=rx*Math.abs(rx)*2.4*padF;spinEase()}
