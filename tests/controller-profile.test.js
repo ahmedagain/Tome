@@ -47,3 +47,11 @@ test('controller detection distinguishes native HID, confirmed XInput and unavai
   assert.equal(failed.probeOk,false);assert.deepEqual(failed.native,['PlayStation']);assert.equal(failed.probeError,'timeout');
   assert.deepEqual(pads.combineControllers({ok:false,slots:[]},{ok:true,slots:[2]},[]).slots,[2]);
 });
+
+test('native SDL profiles use exact qualified device names instead of XInput',()=>{
+  const device='SDL/0/DualSense Wireless Controller',p={...sample(),device};
+  assert.equal(d.profile('gc',p).Device,device);assert.equal(d.profile('wii',p).Device,device);
+  assert.throws(()=>d.normalize({...p,device:'SDL/0/Pad\nButtons/A = bad'}));
+  const line='SDLNAME '+Buffer.from('DualSense Wireless Controller').toString('base64');
+  assert.deepEqual(pads.parseSDL(line+'\n'+line),[device,'SDL/1/DualSense Wireless Controller']);
+});

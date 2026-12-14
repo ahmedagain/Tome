@@ -3,13 +3,17 @@
 const fs=require('node:fs'),path=require('node:path'),emucfg=require('./emucfg');
 const FACE=['A','B','X','Y'], DEFAULT={a:'A',b:'B',x:'X',y:'Y'}, quote=String.fromCharCode(96);
 function supported(system,exe){return ['gc','wii'].includes(system)&&/dolphin/i.test(path.basename(exe||''));}
+// SDL device qualifiers must come from Dolphin's existing config or an
+// actual SDL enumeration, never from a guessed Windows friendly name.
+function sdlDevice(v){return typeof v==='string'&&/^SDL\/[0-9]{1,2}\/[^\r\n\x00-\x1f\x7f]{1,160}$/.test(v)?v:'';}
 function normalize(p){
   if(!p||!Number.isInteger(p.slot)||p.slot<0||p.slot>3||!p.face||!['nunchuk','sideways'].includes(p.style))throw Error('Invalid controller profile');
   const face={};for(const k of Object.keys(DEFAULT)){if(!FACE.includes(p.face[k]))throw Error('Invalid button');face[k]=p.face[k];}
-  return {slot:p.slot,face,style:p.style};
+  const device=p.device?sdlDevice(p.device):'';if(p.device&&!device)throw Error('Invalid SDL controller device');
+  return {slot:p.slot,face,style:p.style,...(device?{device}:{})};
 }
 function profile(system,p){
-  p=normalize(p);const key=s=>quote+s+quote,f=k=>key('Button '+p.face[k]),out={Device:'XInput/'+p.slot+'/Gamepad'};
+  p=normalize(p);const key=s=>quote+s+quote,f=k=>key('Button '+p.face[k]),out={Device:p.device||'XInput/'+p.slot+'/Gamepad'};
   const dpad={'D-Pad/Up':key('Pad N'),'D-Pad/Down':key('Pad S'),'D-Pad/Left':key('Pad W'),'D-Pad/Right':key('Pad E')};
   const stick=(group,side)=>Object.fromEntries(['Up','Down','Left','Right'].map((k,i)=>[group+'/'+k,key(side+' '+['Y+','Y-','X-','X+'][i])]));
   if(system==='gc')return {...out,'Buttons/A':f('a'),'Buttons/B':f('b'),'Buttons/X':f('x'),'Buttons/Y':f('y'),'Buttons/Z':key('Shoulder R'),'Buttons/Start':key('Start'),...stick('Main Stick','Left'),...stick('C-Stick','Right'),...dpad,'Triggers/L':key('Trigger L'),'Triggers/R':key('Trigger R'),'Triggers/L-Analog':key('Trigger L'),'Triggers/R-Analog':key('Trigger R')};
@@ -37,7 +41,7 @@ function current(system,exe){
   const t=target(system,exe),p={slot:0,face:{...DEFAULT},style:'nunchuk'};
   if(!t)return null;
   const s=readSection(t.file,t.section),m=/^XInput\/([0-3])\/Gamepad$/i.exec(s.Device||'');
-  if(m)p.slot=+m[1];
+  if(m)p.slot=+m[1];else if(sdlDevice(s.Device))p.device=s.Device;
   const names=system==='gc'?['A','B','X','Y']:['A','B','1','2'];
   names.forEach((n,i)=>{const m=/^Button ([ABXY])$/.exec((s['Buttons/'+n]||'').split(quote).join(''));if(m)p.face[Object.keys(DEFAULT)[i]]=m[1];});
   if(s.Extension==='None'&&s['Options/Sideways Wiimote']==='True')p.style='sideways';
@@ -58,4 +62,4 @@ function apply(system,exe,p,{onlyEmpty=false}={}){
   }
   return {ok:true,device:want.Device};
 }
-module.exports={supported,normalize,profile,current,apply};
+module.exports={supported,normalize,profile,current,apply,sdlDevice};

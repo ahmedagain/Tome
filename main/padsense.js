@@ -65,4 +65,28 @@ function combineControllers(snapshot,probe,physical){
   if(ids.includes(5)||physical.some(p=>p.style==='ps'))native.push('PlayStation');
   return {slots,native,probeOk:!!(live||probe&&probe.ok),inputLive:!!(live&&ids.length),probeError:probe&&!probe.ok?probe.error||'Probe failed':''};
 }
-module.exports = { list, parse, xinputSlots, parseSlots, probeXInput, combineControllers };
+// If Dolphin ships a shared SDL3/SDL2 DLL, enumerate its actual gamepad
+// names. Some builds link SDL statically; those use Dolphin's native GUI.
+// Never download a DLL, and do not derive SDL device names from PnP names.
+function parseSDL(out){
+  const names=String(out||'').split(/\r?\n/).filter(l=>l.startsWith('SDLNAME ')).map(l=>{
+    try{return Buffer.from(l.slice(8),'base64').toString('utf8');}catch{return '';}
+  }).filter(s=>s&&s.length<=160&&!/[\x00-\x1f\x7f]/.test(s));
+  const counts=new Map();return names.map(n=>{const i=counts.get(n)||0;counts.set(n,i+1);return 'SDL/'+i+'/'+n;});
+}
+async function sdlDevices(exe){
+  if(process.platform!=='win32'||!exe)return [];
+  const fs=require('node:fs'),path=require('node:path'),dir=path.dirname(exe);
+  const dll=['SDL3.dll','SDL2.dll'].map(n=>path.join(dir,n)).find(p=>{try{const s=fs.lstatSync(p);return s.isFile()&&!s.isSymbolicLink();}catch{return false;}});
+  if(!dll)return [];
+  // Exact absolute DLL path in the P/Invoke signature; no search/download.
+  const lit=JSON.stringify(dll),v3=/SDL3\.dll$/i.test(dll);
+  const attr=n=>'[DllImport('+lit+',CallingConvention=CallingConvention.Cdecl,EntryPoint="'+n+'")]';
+  const src=v3?
+    'using System;using System.Runtime.InteropServices;public static class TomeSDL { '+attr('SDL_Init')+' static extern byte Init(uint flags);'+attr('SDL_GetGamepads')+' static extern IntPtr Pads(out int n);'+attr('SDL_GetGamepadNameForID')+' static extern IntPtr Name(uint id);'+attr('SDL_free')+' static extern void Free(IntPtr p);'+attr('SDL_Quit')+' static extern void Quit(); public static void Scan(){if(Init(0x2000)==0)throw new Exception("SDL initialization failed");try{int n;IntPtr p=Pads(out n);if(p==IntPtr.Zero)return;try{for(int i=0;i<Math.Min(n,64);i++) Emit(Name((uint)Marshal.ReadInt32(p,i*4)));}finally{Free(p);}}finally{Quit();}}'+
+    'static void Emit(IntPtr p){if(p==IntPtr.Zero)return;int n=0;while(n<640&&Marshal.ReadByte(p,n)!=0)n++;if(n==0||n==640)return;byte[] b=new byte[n];Marshal.Copy(p,b,0,n);Console.WriteLine("SDLNAME "+Convert.ToBase64String(b));}}':
+    'using System;using System.Runtime.InteropServices;public static class TomeSDL { '+attr('SDL_Init')+' static extern int Init(uint flags);'+attr('SDL_NumJoysticks')+' static extern int Count();'+attr('SDL_IsGameController')+' static extern int IsPad(int i);'+attr('SDL_GameControllerNameForIndex')+' static extern IntPtr Name(int i);'+attr('SDL_Quit')+' static extern void Quit();public static void Scan(){if(Init(0x2000)!=0)throw new Exception("SDL initialization failed");try{for(int i=0;i<Math.Min(Count(),64);i++)if(IsPad(i)!=0)Emit(Name(i));}finally{Quit();}}static void Emit(IntPtr p){if(p==IntPtr.Zero)return;int n=0;while(n<640&&Marshal.ReadByte(p,n)!=0)n++;if(n==0||n==640)return;byte[] b=new byte[n];Marshal.Copy(p,b,0,n);Console.WriteLine("SDLNAME "+Convert.ToBase64String(b));}}';
+  const ps="$ErrorActionPreference='Stop'; Add-Type -TypeDefinition '"+src.replace(/'/g,"''")+"'; [TomeSDL]::Scan()";
+  return new Promise(resolve=>execFile('powershell.exe',['-NoProfile','-NonInteractive','-EncodedCommand',Buffer.from(ps,'utf16le').toString('base64')],{windowsHide:true,timeout:20000},(err,out)=>resolve(err?[]:parseSDL(out))));
+}
+module.exports = { list, parse, xinputSlots, parseSlots, probeXInput, combineControllers, parseSDL, sdlDevices };
