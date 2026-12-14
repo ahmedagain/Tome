@@ -16,7 +16,7 @@ async function run(d){
   const script="Add-Type -AssemblyName System.Windows.Forms; $f=New-Object System.Windows.Forms.Form; $f.Text='Tome CI game'; $f.Width=640; $f.Height=480; $f.Add_Shown({[IO.File]::WriteAllText('"+mark.replace(/'/g,"''")+"','ready')}); [void]$f.ShowDialog(); $f.Dispose()";
   let exitInfo=null, overlay=null; const errors=[];
   const probe=async js=>{
-    if(!overlay||overlay.isDestroyed())return false;
+    if(!overlay||overlay.isDestroyed()||overlay.webContents.isLoading())return false;
     return overlay.webContents.executeJavaScript(js);
   };
   try{

@@ -45,14 +45,16 @@ function compare(a, b) {
 function eligibleReleases(list, current) {
   const installed = parse(current);
   if (!installed) return [];
-  const stableOnly = installed.nums[0] >= 1 && installed.pre.length === 0;
+  // v1.1.1 uses a numeric tag but is intentionally published as a preview.
+  const previewVersion = v => v.nums.join('.') === '1.1.1' && !v.pre.length;
+  const stableOnly = installed.nums[0] >= 1 && installed.pre.length === 0 && !previewVersion(installed);
   return list.filter(r => {
     if (!r || r.draft) return false;
     const v = parse(r.tag_name);
     if (!v) return false;
     // Explicit preview builds must not be diverted to an old bare 1.x tag
     // marked as a prerelease on GitHub. A genuine stable release is eligible.
-    if (installed.pre.length && v.nums[0] >= 1 && !v.pre.length && r.prerelease) return false;
+    if (installed.pre.length && v.nums[0] >= 1 && !v.pre.length && r.prerelease && !previewVersion(v)) return false;
     return !stableOnly || (!r.prerelease && v.pre.length === 0);
   });
 }

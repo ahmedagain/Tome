@@ -51,3 +51,10 @@ test('explicit alpha skips ambiguous preview tags but accepts newer alphas and s
   assert.deepEqual(eligibleReleases(list,'1.1.0-alpha.1'),list.slice(1));
   assert.ok(compare('1.1.0-alpha.2','1.1.0-alpha.1')>0);
 });
+
+test('numeric 1.1.1 preview is explicit without exposing previews to stable builds',()=>{
+  const a=[{tag_name:'v1.1.1',prerelease:true},{tag_name:'v1.2.0-beta.1',prerelease:true},{tag_name:'v1.2.0',prerelease:false}];
+  assert.deepEqual(eligibleReleases(a,'1.1.0-alpha.1'),a);
+  assert.deepEqual(eligibleReleases(a,'1.1.1'),a);
+  assert.deepEqual(eligibleReleases(a,'1.0.0'),a.slice(2));
+});
