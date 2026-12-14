@@ -19,7 +19,7 @@ Keep the name Tome and the physical-collection identity. Replace the awkward Win
 | Setup | recomp_setup.rs, PrepareWizardModal.tsx, updater/prepare.rs | Select local lawful dumps/update/DLC and build options; validate identities, stream progress, no game/key distribution |
 | Mods | mods.rs, GameModsTab.tsx | Folder toggle/import, bounded ZIP staging, and native INI order for supported recompilation INIs now; conflict handling and controller-first in-app panel later |
 | Saves | backups.rs, GameBackupsTab.tsx | Manual per-game folder linking, snapshots and transactional pre-restore protection now; automatic discovery and pre-update snapshots still outstanding |
-| Graphics | graphics.rs, GraphicsView.tsx, runtimes.rs | Per-game capability mapping, global overrides and presets; local runtime DLL vault where licensed and supported |
+| Graphics | graphics.rs, GraphicsView.tsx, runtimes.rs | Global graphics presets, explicit INI linking and opt-out for supported native titles added; full adapter coverage and local runtime vault outstanding |
 | Launch | launcher/*, emulation/* | Preserve Tome emulator support; manually registered native recomp path and history added; adapter discovery, preparation, graceful-stop verification and optional pinned gopher64/ares still outstanding |
 | Artwork | artwork/*, CoverArt.tsx | Keep Tome physical art and artwork studio; add official-cover provider and offline thumbnail cache |
 | Updates | self_update/*, updater/*, UpdatesModal.tsx | Per-game releases plus verified app update/restart; optional signed delta tied to exact base; full installer fallback |

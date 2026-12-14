@@ -65,6 +65,7 @@ const folderMods = require('./main/folder-mods');
 const iniMods = require('./main/ini-mods');
 const saveBackups = require('./main/save-backups');
 const nativeRecomp = require('./main/native-recomp');
+const recompGraphics = require('./main/recomp-graphics');
 const recompCatalog = require('./main/recomp-catalog');
 const nx2 = require('./main/nx2'); // Switch 2: unpacked games and their newest update
 const wiimote = require('./main/wiimote'); // the Wii remote on the shelf (through a DolphinBar)
@@ -1650,6 +1651,13 @@ handle('game:saves',async ({id,title}={})=>{
   }return {ok:changed,games:cfg.games};}finally{modsDialogOpen=false;}
 });
 
+handle('game:recompGraphics',async ({id}={})=>{
+  busyCheck();if(cfg.ui.kid&&cfg.ui.kid.on&&cfg.ui.kid.pin)throw Error('Graphics settings are disabled in Kid mode.');
+  const parent=alive()?win:undefined;modsDialogOpen=true;
+  try{if(id){const ref=nativeRecomp.parseId(id);if(!ref||!nativeRecomp.registered(cfg.games,ref.systemId,ref.file))throw Error('Only native recompilations can link graphics INIs.');let v={...cfg.games[id]};const actions=['Link supported game INI…',v.graphicsOff?'Use global graphics overrides':'Let this game decide','Unlink INI','Done'];const r=await dialog.showMessageBox(parent,{title:'Tome — Per-game graphics',message:v.graphicsOff?'Game decides':'Global settings apply on launch',detail:(v.graphicsIni||v.modsIni||'No configuration linked.')+'\nOnly known, existing settings are changed; a safety copy is kept.',buttons:actions,defaultId:3,cancelId:3,noLink:true});if(r.response===0){const p=await openDialog(parent,{title:'Select this game’s totk.ini, dkb.ini or mkw.ini',properties:['openFile'],filters:[{name:'INI',extensions:['ini']}]});if(p.canceled||!p.filePaths[0])return {ok:false};const file=fs.realpathSync(p.filePaths[0]);if(!recompGraphics.supported(file))throw Error('No supported graphics adapter for that file.');v.graphicsIni=file;delete v.graphicsOff;}else if(r.response===1)v.graphicsOff=!v.graphicsOff;else if(r.response===2){delete v.graphicsIni;v.graphicsOff=true;}else return {ok:false};applyCfg({...cfg,games:{...cfg.games,[id]:v}});return {ok:true,games:cfg.games};}
+  for(;;){let settings=recompGraphics.clean(cfg.ui.recompGraphics),fields=Object.keys(recompGraphics.OPTIONS),buttons=fields.map(k=>recompGraphics.LABELS[k]+': '+settings[k]);buttons.push('Presets…','Done');const r=await dialog.showMessageBox(parent,{type:'info',title:'Tome — Global graphics',message:'Native recompilation graphics',detail:'Game = leave the game’s setting unchanged. Overrides apply only to supported games with a linked INI and can be disabled per game. Configure graphics appropriate for your hardware.',buttons,defaultId:buttons.length-1,cancelId:buttons.length-1,noLink:true});if(r.response===buttons.length-1)break;if(r.response===fields.length){const presets=Object.keys(recompGraphics.PRESETS),p=await dialog.showMessageBox(parent,{message:'Choose graphics preset',buttons:[...presets,'Cancel'],defaultId:presets.length,cancelId:presets.length,noLink:true});if(!presets[p.response])continue;settings=recompGraphics.clean(recompGraphics.PRESETS[presets[p.response]])}else{const k=fields[r.response];if(!k)continue;const values=recompGraphics.OPTIONS[k],p=await dialog.showMessageBox(parent,{message:recompGraphics.LABELS[k],buttons:[...values,'Cancel'],defaultId:values.length,cancelId:values.length,noLink:true});if(!values[p.response])continue;settings[k]=values[p.response];}applyCfg({...cfg,ui:{...cfg.ui,recompGraphics:settings}});}
+  return {ok:true,ui:cfg.ui};}finally{modsDialogOpen=false;}
+});
 handle('game:recompCatalog',async ()=>{
   busyCheck();if(cfg.ui.kid&&cfg.ui.kid.on&&cfg.ui.kid.pin)throw Error('Catalog is disabled in Kid mode.');
   const parent=alive()?win:undefined;modsDialogOpen=true;const platforms=['All','Switch','Switch 2','N64','SNES'];let filter='All',page=0;
@@ -1849,6 +1857,7 @@ function retroCore(exe, core) {
   return null;
 }
 async function launchNativeRecomp(systemId,file){
+  const g=cfg.games[systemId+':'+file]||{},ini=g.graphicsIni||g.modsIni;if(ini&&!g.graphicsOff){const result=await recompGraphics.apply(ini,cfg.ui.recompGraphics);log('Native graphics overrides:',result.changed,'changed,',result.skipped.length,'unsupported keys');}
   await taskbarHide();let r;try{r=launcher.launchGame({emulator:file,gameArgs:''},'',onExit)}catch(e){taskbarShow('the game did not start');throw e}
   runKind='game';pendingPower=null;launcher.setRunningName(gameTitleOf(systemId,file));lastLaunch={systemId,at:Date.now(),rom:'',exe:file,windowReady:false};historyStart(systemId+':'+file);
   const def=CONSOLES.find(c=>c.id===systemId);if(cfg.ui.homeMenu!==false)homemenu.begin({systemId,exe:file,systemName:def?.name||systemId,file});
