@@ -1020,7 +1020,7 @@ handle('clipboard:text', () => { const { clipboard } = require('electron'); retu
 handle('config:get', () => ({ config: cfg, consoles: CONSOLES.map(c=>({...c,downloadOptions:emudownload.optionsFor(c)})), apps: [], appRoot: paths.appRoot(), version: app.getVersion(), hasInfo: covers.hasInfo(), settingsBlocked: config.blocked() }));
 // (1.82) Settings → About: the newest beta (force: ask GitHub now, not the answer from this start) and the page's links
 handle('app:updateCheck', ({ force } = {}) => updates.check(app.getVersion(), !!force).then(r => ({ ...r, links: updates.LINKS })));
-updateflow.init({ app, handle, log, updates, version: app.getVersion(), appRoot: () => paths.appRoot(), getCfg: () => cfg, isGameRunning: () => launcher.isRunning(), flushConfig: () => config.flush(), send: (ch, x) => { if (alive()) win.webContents.send(ch, x); },
+updateflow.init({ app, handle, log, updates, version: app.getVersion(), appRoot: () => paths.appRoot(), getCfg: () => cfg, isGameRunning: () => launching || launcher.isRunning(), flushConfig: () => config.flush(), send: (ch, x) => { if (alive()) win.webContents.send(ch, x); },
   pickFolder: async title => { const r = await openDialog(alive() ? win : undefined, { title, properties: ['openDirectory'] }); return r && !r.canceled && r.filePaths[0] ? String(r.filePaths[0]) : ''; } });
 // (beta.12) the screen mode and the window's place are main's own (F11, Settings → Screen mode): a screen's older copy saved later doesn't undo them
 handle('config:save', next => { if (!next || typeof next !== 'object' || !next.systems || !next.ui) throw new Error('Bad settings.'); scanForget(); return applyCfg({ ...next, art: cfg.art, games: cfg.games, emuSetup: { ...(next.emuSetup || {}), pending: (cfg.emuSetup || {}).pending || [] }, ui: { ...next.ui, sw2Last: cfg.ui.sw2Last, screenMode: cfg.ui.screenMode, windowBounds: cfg.ui.windowBounds }, ...(next.steam && !next.steam.path && steamAuto && cfg.steam && cfg.steam.path === steamAuto ? { steam: { ...next.steam, path: steamAuto } } : {}),
@@ -1615,6 +1615,7 @@ function emuMadeFor(exe, titleId) {
 }
 function titleIdOf(systemId, file) { try { if (systemId === 'ps5') { const id = kyty.titleId(file); if (id) return id; } if (systemId === 'sw2') return nx2.titleId(file); /* (PS5: the game's own param.json; a folder's name can carry another region's id) */ const m = /\b([A-Z]{4}\d{5})\b/.exec(file); if (m) return m[1]; if (systemId === 'ps4') { const sfo = path.join(path.dirname(file), 'sce_sys', 'param.sfo'); const b = fs.readFileSync(sfo); const t = /([A-Z]{4}\d{5})/.exec(b.toString('latin1')); if (t) return t[1]; } } catch {} return ''; }
 handle('game:addons', async ({id}={})=>{
+  if(launching||launcher.isRunning())throw Error('Close the running game first.');
   const m=/^([a-z0-9]+):(.+)$/i.exec(String(id||'')),def=m&&CONSOLES.find(c=>c.id===m[1]);
   if(!def)throw Error('Only console games can link add-ons.');
   const {sc,file}=gameFile(def.id,m[2]);
@@ -1953,7 +1954,7 @@ handle('rocket:systems', async ({ exe } = {}) => {
   return { list: list.map(s => ({ name: s.name, ready: s.ready })), names };
 });
 // (busy check first: a .cia still installing, or a game running, must not have its emulator's settings rewritten under it)
-const busyCheck = () => { if (launching || launcher.isRunning()) throw new Error(launcher.busyMessage()); }; // (beta.10: names what's running)
+const busyCheck = () => { if (updateflow.blocksLaunch()) throw Error('Tome is restarting to update.'); if (launching || launcher.isRunning()) throw new Error(launcher.busyMessage()); }; // (beta.10: names what's running)
 // (beta.10) a game's title for that message: the shelf's (the last scan), else its file or folder name, never a path
 function gameTitleOf(systemId, file) { try { const s = (lastLib || []).find(x => x.id === systemId), lo = String(file).toLowerCase(), g = s && (s.games || []).find(x => String(x.file || '').toLowerCase() === lo); if (g && g.title) return String(g.title); } catch {}
   const f = String(file || ''), b = path.basename(f); return /^(main|.+\.rpx)$/i.test(b) ? path.basename(path.dirname(path.dirname(f))) : /^(eboot\.bin|default\.xex)$/i.test(b) ? path.basename(path.dirname(f)) : path.basename(b, path.extname(b)); } // (a Wii U code\x.rpx, a Switch 2 exefs\main: the game's folder)

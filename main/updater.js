@@ -47,10 +47,11 @@ function pickAsset(release, { platform = process.platform, arch = process.arch, 
   const sums = release.assets.find(s => s && typeof s.name === 'string' && /^SHA256SUMS(\.txt)?$/i.test(s.name) && +s.size > 0 && +s.size < 65536 && assetUrlOk(s.browser_download_url, repos, tag, s.name));
   for (const a of release.assets) {
     if (!a || typeof a.name !== 'string' || (a.state && a.state !== 'uploaded')) continue;
-    const m = re.exec(a.name); if (!m || m[1] !== ver) continue; // (this release's own version, nothing else)
+    const m = re.exec(a.name); if (platform === 'win32' ? (arch !== 'x64' || a.name !== 'Tome-Setup.exe') : (!m || m[1] !== ver)) continue; // (this release's own version, nothing else)
     if (!assetUrlOk(a.browser_download_url, repos, tag, a.name)) continue;
     const size = +a.size; if (!Number.isSafeInteger(size) || size < 4096 || size > MAX_DOWNLOAD) continue;
     const d = /^sha256:([0-9a-f]{64})$/i.exec(String(a.digest || ''));
+    if (platform==='win32'&&!d&&!sums) continue; // no unsigned-size-only automatic installer execution
     return { name: a.name, size, url: a.browser_download_url, sha256: d ? d[1].toLowerCase() : '', sumsUrl: sums ? sums.browser_download_url : '', version: ver, tag };
   }
   return null;
@@ -104,6 +105,7 @@ async function download(asset, dest, o = {}) {
   try {
     let want = asset.sha256 || '';
     if (!want && asset.sumsUrl) { try { want = sumFor(await fetchText(asset.sumsUrl, oo), asset.name); } catch (e) { if (e.code === 'canceled') throw e; } }
+    if(o.requireHash&&!want)throw failure('hash','No published SHA-256 checksum is available. Use the manual release download.');
     await fsp.mkdir(path.dirname(dest), { recursive: true });
     const res = await open(asset.url, oo);
     const len = res.headers['content-length'];
@@ -124,6 +126,28 @@ async function download(asset, dest, o = {}) {
   finally { if (o.signal) o.signal.removeEventListener('abort', onAbort); }
 }
 
+// Execute a checksum-verified NSIS installer into an empty staging directory,
+// not the live app. The existing rollback helper replaces only known app files.
+async function stageSetup(installer,root,expected,{signal}={}){
+  if(process.platform!=='win32')throw Error('Windows setup required.');
+  if(!/^[a-f0-9]{64}$/i.test(expected||'')||!isPE(installer))throw Error('Invalid verified setup.');
+  const h=crypto.createHash('sha256');for await(const b of fs.createReadStream(installer))h.update(b);
+  if(h.digest('hex')!==expected.toLowerCase())throw Error('Setup checksum changed.');
+  if(signal&&signal.aborted)throw failure('canceled','Canceled.');
+  await fsp.mkdir(root); // fail if already exists; NSIS must never target live data
+  const spawn=require('node:child_process').spawn;
+  await new Promise((resolve,reject)=>{
+    // NSIS requires /D= as the last argument, with no surrounding quotes.
+    const p=spawn(installer,['/S','/D='+root],{windowsVerbatimArguments:true,windowsHide:true,stdio:'ignore',signal});
+    const timer=setTimeout(()=>{p.kill();reject(Error('Setup staging timed out.'));},180000);
+    p.once('error',e=>{clearTimeout(timer);reject(e);});p.once('exit',code=>{clearTimeout(timer);code===0?resolve():reject(Error('Setup staging failed ('+code+').'));});
+  });
+  if(!isPE(path.join(root,'Tome.exe')))throw Error('Setup did not produce Tome.exe.');
+  for(const name of ['Tome.exe','LICENSE','THIRD-PARTY-NOTICES.md']){
+    const st=await fsp.lstat(path.join(root,name));if(!st.isFile()||st.isSymbolicLink()||!st.size)throw Error('Invalid staged application file.');
+  }
+  return ['Tome.exe','LICENSE','THIRD-PARTY-NOTICES.md'];
+}
 // ---------- the Windows zip ----------
 // the zip's entries from its central directory (zip64 sizes too). Nothing is unpacked
 async function zipEntries(file) {
@@ -231,14 +255,16 @@ function windowsScript(o) {
   L.push(`$log = ${psq(o.logFile)}`);
   L.push('function Say([string]$m) { try { [IO.File]::AppendAllText($log, ((Get-Date).ToString("s") + " " + $m + "`r`n")) } catch {} }');
   L.push(`Say ${psq(`${o.kind || 'update'} helper started: ${o.from || ''} -> ${o.to || ''}`)}`);
-  L.push(`try { $p = Get-Process -Id ${+o.waitPid || 0} -ErrorAction Stop; [void]$p.WaitForExit(180000) } catch {}`);
-  if (o.stubPid && o.stubExe) L.push(`try { $p = Get-Process -Id ${+o.stubPid} -ErrorAction Stop; if ($p.Path -and ($p.Path -ieq ${psq(o.stubExe)})) { [void]$p.WaitForExit(120000) } } catch {}`);
+  L.push('$waitFailed = $false');
+  L.push(`$p = Get-Process -Id ${+o.waitPid || 0} -ErrorAction SilentlyContinue; if ($p) { try { if (!$p.WaitForExit(180000)) { $waitFailed = $true } } catch { $waitFailed = $true } }`);
+  if (o.stubPid && o.stubExe) L.push(`try { $p = Get-Process -Id ${+o.stubPid} -ErrorAction Stop; if ($p.Path -and ($p.Path -ieq ${psq(o.stubExe)})) { if (!$p.WaitForExit(120000)) { $waitFailed = $true } } } catch {}`);
   L.push('Start-Sleep -Milliseconds 600');
   L.push(`function Put([string]$src, [string]$dst) { for ($i = 0; ; $i++) { try { [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($dst)); [IO.File]::Copy($src, $dst, $true); return } catch { if ($i -ge ${o.retries != null ? Math.max(0, +o.retries | 0) : 40}) { throw }; Start-Sleep -Milliseconds 500 } } }`);
   L.push('$pairs = New-Object System.Collections.ArrayList');
   (o.pairs || []).forEach(([src, dst], i) => L.push(`[void]$pairs.Add(@(${psq(src)}, ${psq(dst)}, ${psq(path.join(o.keepDir, String(i)))}))`));
   L.push('$done = New-Object System.Collections.ArrayList; $ok = $true; $err = ""');
   L.push('try {');
+  L.push('  if ($waitFailed) { throw "Tome did not exit; no files were replaced." }');
   L.push('  foreach ($p in $pairs) { $had = [IO.File]::Exists($p[1]); if ($had) { Put $p[1] $p[2] }; [void]$done.Add(@($p[1], $p[2], $had)); Put $p[0] $p[1] }');
   L.push('  Say ("copied " + $pairs.Count + " file(s)")');
   L.push('} catch {');
@@ -247,7 +273,7 @@ function windowsScript(o) {
   L.push('}');
   L.push(`$res = '{"ok":' + $(if ($ok) { 'true' } else { 'false' }) + ',"kind":${JSON.stringify(String(o.kind || 'update')).replace(/'/g, "''")},"from":${JSON.stringify(String(o.from || '')).replace(/'/g, "''")},"to":${JSON.stringify(String(o.to || '')).replace(/'/g, "''")},"error":' + (ConvertTo-Json ([string]$err)) + ',"at":' + [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() + '}'`);
   L.push(`try { [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName(${psq(o.resultFile)})); [IO.File]::WriteAllText(${psq(o.resultFile)}, $res) } catch { Say ("could not write the result: " + $_.Exception.Message) }`);
-  if (o.start && o.start.exe) L.push(`try { Start-Process -FilePath ${psq(o.start.exe)} -WorkingDirectory ${psq(o.start.cwd || path.dirname(o.start.exe))} } catch { Say ("could not start Boxshelf: " + $_.Exception.Message) }`);
+  if (o.start && o.start.exe) L.push(`try { if (!$waitFailed) { Start-Process -FilePath ${psq(o.start.exe)} -WorkingDirectory ${psq(o.start.cwd || path.dirname(o.start.exe))} } } catch { Say ("could not start Boxshelf: " + $_.Exception.Message) }`);
   L.push('Say "helper done"');
   L.push('if ($PSCommandPath) { try { [IO.File]::Delete($PSCommandPath) } catch {} }');
   return L.join('\r\n') + '\r\n';
@@ -298,4 +324,4 @@ function launch(script, { platform = process.platform, tempDir, spawn = require(
   return file;
 }
 
-module.exports = { pickAsset, assetUrlOk, download, sumFor, zipEntries, unzip, unpackedRoot, planWindows, safeParts, isPE, isELF, windowsScript, linuxScript, launch, SAFE_VER, HOSTS };
+module.exports = { stageSetup, pickAsset, assetUrlOk, download, sumFor, zipEntries, unzip, unpackedRoot, planWindows, safeParts, isPE, isELF, windowsScript, linuxScript, launch, SAFE_VER, HOSTS };

@@ -5,6 +5,11 @@
 // { version (Windows / Linux), android (the Android build with the same changes, if any), date, title, highlights[],
 //   sections: [{ h, items: [[headline, more]] }] }; newest first.
 window.BS_WHATSNEW = [
+  {tome:true,version:'1.1.3',title:'Tome v1.1.3 — your collection, add-ons and in-app updates',
+    highlights:['Home becomes an all-games library with a preview panel','Subtle Aero glass styling; old Tome theme removed','Per-game add-on folders and verified in-app setup updates'],
+    platforms:['Windows preview. New UI and self-update still require Windows validation.'],
+    sections:[{h:'Library',items:[['Home','Browse every visible game with a controller or keyboard, preview artwork and details, and play directly. Console tabs retain their 3D shelves.'],['Visuals','Subtle glass, highlights and blue-green accents. Midnight replaces the retired Tome theme; other themes stay selected.'],['Add-ons & DLC','Link a per-game folder in Your copy, inspect candidate packages or open the native emulator to install them. Full extracted matching Switch 2 updates can be selected directly. Linked packages are not automatically installed.']]},{h:'Updates',items:[['Update now','Download the verified official NSIS installer, stage it separately, replace only application files with backup/rollback, then restart when no game is active. Full setup download for now; no delta packages. Upgrade to this version manually once.']]}]
+  },
   {
     tome: true, version: '1.1.2', title: 'Tome v1.1.2 — controller repair',
     highlights: ['Improved controller focus handoff to games','Controller mapping submenu for the running emulator','Dolphin XInput slot and face-button remapping'],

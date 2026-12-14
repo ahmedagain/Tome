@@ -31,13 +31,21 @@ const WHY = {
 };
 let supMemo = null, supAt = 0;
 function support() { const now = Date.now(); if (supMemo && now - supAt < 60000) return supMemo; supMemo = support0(); supAt = now; return supMemo; } // (the folder's write test, at most once a minute)
-function support0() { return { ok: false, why: 'manual-only' }; }
+function support0() {
+  if(process.platform!=='win32'||process.arch!=='x64')return {ok:false,why:'platform'};
+  if(!D.app.isPackaged)return {ok:false,why:'dev'};
+  const exe=env().PORTABLE_EXECUTABLE_FILE;
+  if(!exe||path.basename(exe).toLowerCase()!=='tome.exe'||path.resolve(path.dirname(exe)).toLowerCase()!==path.resolve(D.appRoot()).toLowerCase()||!updater.isPE(exe))return {ok:false,why:'not-portable'};
+  if(!writable(D.appRoot()))return {ok:false,why:'read-only'};
+  return {ok:true,exe};
+}
 function view() { const s = support(); return { ...st, support: s.ok, why: s.ok ? '' : WHY[s.why] || '', selfRestart: !gameMode() }; }
 function set(x) { st = { ...x }; send('update:state', view()); return view(); }
 const updateDir = () => path.join(dataDir(), 'update');
 
 // ---------- Update now ----------
 async function start() {
+  if(D.isGameRunning())throw Error('Close the game before updating Tome.');
   if (['downloading', 'unpacking', 'ready', 'installing'].includes(st.state)) return view();
   const s = support(); if (!s.ok) return set({ state: 'error', error: WHY[s.why] });
   let r = null; try { r = await D.updates.check(D.version, false); } catch {}
@@ -54,13 +62,13 @@ async function start() {
     try {
       if (process.platform === 'win32') {
         const dir = path.join(updateDir(), keep.safeVer(v)); fs.rmSync(dir, { recursive: true, force: true });
-        const zip = tmp = path.join(dir, asset.name);
-        const got = await updater.download(asset, zip, { version: D.version, onProgress, signal });
+        const setup = tmp = path.join(dir, asset.name);
+        const got = await updater.download(asset, setup, { version: D.version, onProgress, signal, requireHash:true });
         set({ state: 'unpacking', version: v });
-        const rel = await updater.unzip(zip, path.join(dir, 'files'), { signal });
-        const u = updater.unpackedRoot(path.join(dir, 'files'), rel);
-        const pairs = updater.planWindows({ root: u.root, files: u.files, appRoot: D.appRoot(), realExe: s.exe });
-        fs.rmSync(zip, { force: true });
+        const root=path.join(dir,'files');
+        const files=await updater.stageSetup(setup,root,got.sha256,{signal});
+        const pairs=updater.planWindows({root,files,appRoot:D.appRoot(),realExe:s.exe,exeName:'Tome.exe'});
+        fs.rmSync(setup,{force:true});
         staged = { version: v, dir, pairs };
         log('Update now: ready,', pairs.length, 'file(s) to copy', got.verified ? '(checksum matched)' : '(size matched)');
       } else {
@@ -72,6 +80,9 @@ async function start() {
         log('Update now: ready', got.verified ? '(checksum matched)' : '(size matched)');
       }
       set({ state: 'ready', version: v });
+      // Clicking Update now authorizes restart. If a game started meanwhile,
+      // keep the staged update ready rather than interrupting gameplay.
+      if(!D.isGameRunning()){try{install();}catch(e){log('Automatic restart failed:',e.message);set({state:'ready',version:v,error:e.message});}}
     } catch (e) {
       staged = null;
       if (process.platform === 'win32') { try { fs.rmSync(path.join(updateDir(), keep.safeVer(v)), { recursive: true, force: true }); } catch {} } else if (tmp) { try { fs.rmSync(tmp, { force: true }); } catch {} }
@@ -82,11 +93,12 @@ async function start() {
   return view();
 }
 function cancel() { if (ctrl) ctrl.abort(); return view(); }
+function blocksLaunch(){return st.state==='installing';}
 // the helper: data\update\result.json says how it went (read by early() at the next start)
 function helperPaths() { return { resultFile: path.join(updateDir(), 'result.json'), logFile: path.join(updateDir(), 'helper.log') }; }
 function launchHelper(script) { fs.mkdirSync(updateDir(), { recursive: true }); return updater.launch(script, { tempDir: D.app.getPath('temp'), env: env() }); }
 function install() {
-  if (D.isGameRunning()) throw new Error('Close your game first: Boxshelf never updates during a game.');
+  if (D.isGameRunning()) throw new Error('Close your game first: Tome never updates during a game.');
   if (st.state !== 'ready' || !staged) throw new Error('The update isn\'t downloaded yet.');
   const s = support(); if (!s.ok) throw new Error(WHY[s.why]);
   try { D.flushConfig(); } catch {}
@@ -210,4 +222,4 @@ function init(deps) {
   });
 }
 
-module.exports = { init, early, backupExtra, withKeys, restoreExtra, support, _state: () => st };
+module.exports = { blocksLaunch, init, early, backupExtra, withKeys, restoreExtra, support, _state: () => st };
