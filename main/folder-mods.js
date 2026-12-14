@@ -4,7 +4,7 @@
 const fs=require('node:fs/promises'),path=require('node:path'),crypto=require('node:crypto');
 const key=n=>n.toLowerCase();
 function name(n){if(typeof n!=='string'||!n||n.length>180||n!==n.trim()||n.startsWith('.')||n.endsWith('.')||/[<>:"/\\|?*\x00-\x1f\x7f]/.test(n)||/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(n))throw Error('Invalid mod folder name.');return n;}
-async function dir(p){const s=await fs.lstat(p);if(s.isSymbolicLink()||!s.isDirectory())throw Error('Choose a real directory, not a link.');const real=await fs.realpath(p);if((process.platform==='win32'?key(path.resolve(p)):path.resolve(p))!==(process.platform==='win32'?key(path.resolve(real)):path.resolve(real)))throw Error('Linked directory paths are not supported.');return real;}
+async function dir(p){const s=await fs.lstat(p);if(s.isSymbolicLink()||!s.isDirectory())throw Error('Choose a real directory, not a link.');const real=await fs.realpath(p);return real;}
 async function exists(p){try{await fs.lstat(p);return true}catch(e){if(e.code==='ENOENT')return false;throw e}}
 async function rootFor(p){if(typeof p!=='string'||!path.isAbsolute(p)||p.includes('\0'))throw Error('Choose an absolute mods folder.');const root=await dir(path.resolve(p));if(path.dirname(root)===root||root.endsWith('.tome-disabled'))throw Error('Choose the actual per-game mods folder.');return {root,disabled:root+'.tome-disabled'};}
 async function folders(p){if(!await exists(p))return [];await dir(p);const out=[];for(const e of await fs.readdir(p,{withFileTypes:true})){if(e.isDirectory()&&!e.isSymbolicLink()){try{out.push(name(e.name))}catch{}}}return out.sort((a,b)=>a.localeCompare(b));}
