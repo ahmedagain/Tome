@@ -1,4 +1,4 @@
-# Tome 1.2.0 — Mango integration roadmap
+# Tome 1.2.0 — Switch-inspired library and management
 
 ## Goal
 Keep the name Tome and the physical-collection identity. Replace the awkward Windows Home layout with a Mango-inspired console carousel and all-games grid, retaining existing console shelves, cases, spines, manuals, museum, and launch transitions. Use subtle Aero-like glass, user-selected themes, clear focus, and consistent controller navigation. The retired Tome theme stays retired.
@@ -17,7 +17,7 @@ Keep the name Tome and the physical-collection identity. Replace the awkward Win
 | Discovery | scanner/*, drives/*, dumps/* | Opt-in multi-drive discovery, missing vs unplugged state, reconciliation, manifests, manual native recomp entries |
 | Catalog | catalog.json, catalog/*, CatalogView.tsx | 311 entries observed in source; validate remote catalog, group variants, cache offline, install from official project releases only |
 | Setup | recomp_setup.rs, PrepareWizardModal.tsx, updater/prepare.rs | Select local lawful dumps/update/DLC and build options; validate identities, stream progress, no game/key distribution |
-| Mods | mods.rs, GameModsTab.tsx | Folder toggle/import now; ZIP staging, per-adapter native INI order, conflict handling and controller-first in-app panel later |
+| Mods | mods.rs, GameModsTab.tsx | Folder toggle/import and bounded ZIP staging now; per-adapter native INI order, conflict handling and controller-first in-app panel later |
 | Saves | backups.rs, GameBackupsTab.tsx | Per-game save discovery, timestamps/notes, pre-restore and pre-update snapshots, transactional restore |
 | Graphics | graphics.rs, GraphicsView.tsx, runtimes.rs | Per-game capability mapping, global overrides and presets; local runtime DLL vault where licensed and supported |
 | Launch | launcher/*, emulation/* | Preserve Tome emulator support and add native recomp path, track process/playtime, graceful stop, optional pinned gopher64/ares |
@@ -35,7 +35,7 @@ Keep the name Tome and the physical-collection identity. Replace the awkward Win
 
 ## Current branch implementation
 - Home carousel + grid, persisted view, search/add buttons and play/details/inspect/favorite dock. Keyboard F or controller Y tap toggles Home view (hold Y still favorites); shoulder buttons page Home; console shelf controls unchanged.
-- Folder mod manager exposed in Details > Your copy and More. User explicitly selects actual per-game folder. Local folder import stages before publish; disable/enable moves whole directories into/out of an adjacent .tome-disabled folder. No destructive delete, no arbitrary automatic DLC installation, no INI or ZIP support yet. Launch/restart guard while manager open; kid mode blocked.
+- Folder mod manager exposed in Details > Your copy and More. User explicitly selects actual per-game folder. Local folder import stages before publish; disable/enable moves whole directories into/out of an adjacent .tome-disabled folder. No destructive delete, no arbitrary automatic DLC installation, ZIP import added; no native INI support yet. Launch/restart guard while manager open; kid mode blocked.
 - Added source-level Home view and folder-mod tests, wired Windows CI. JS syntax checked; Windows GUI, game compatibility and packaged CI require verification. Keep v1.1.3 version metadata until release gate passes.
 
 ## Release gates

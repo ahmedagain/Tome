@@ -1637,7 +1637,7 @@ handle('game:mods',async ({id,title}={})=>{
     const shown=all.slice(start,start+6),buttons=shown.map(m=>(m.enabled?'Disable: ':'Enable: ')+m.name),actions=shown.map(m=>({kind:'toggle',m}));
     const add=(label,kind)=>{buttons.push(label);actions.push({kind})};
     if(page)add('Previous mods','prev');if(start+6<all.length)add('Next mods','next');
-    if(data){add('Import mod folder…','import');add('Open active folder','open');}
+    if(data){add('Import mod folder…','import');add('Import ZIP mod…','zip');add('Open active folder','open');}
     add(folder?'Change linked mods folder…':'Link per-game mods folder…','link');if(folder)add('Unlink folder','unlink');add('Done','done');
     const r=await dialog.showMessageBox(parent,{type:'info',title:'Tome — Mods',message:title+' · Mods',detail:(folder||'No mods folder linked.')+'\n'+(problem|| (data?all.length+' folder mod(s) · '+all.filter(m=>m.enabled).length+' enabled':'Link a folder only if your game uses one independent directory per mod.'))+'\n\nFolder mode only. Games that use an INI load order, individual file replacements or DLC installers need their own native tools. Disabling moves the directory into an adjacent .tome-disabled folder; files are never deleted.',buttons,defaultId:buttons.length-1,cancelId:buttons.length-1,noLink:true});
     const a=actions[r.response]||{kind:'done'};if(a.kind==='done')break;if(a.kind==='prev'){page--;continue;}if(a.kind==='next'){page++;continue;}
@@ -1646,7 +1646,7 @@ handle('game:mods',async ({id,title}={})=>{
     else if(a.kind==='unlink'){save('');folder='';changed=true;page=0;}
     else if(a.kind==='open'){const e=await shell.openPath(data.root);if(e)throw Error(e);}
     else if(a.kind==='toggle'){await folderMods.toggle(folder,a.m.name,!a.m.enabled);changed=true;}
-    else if(a.kind==='import'){const p=await pick('Choose a single trusted mod folder');if(!p)continue;const c=await dialog.showMessageBox(parent,{type:'warning',message:'Import this mod?',detail:'Only import mods from sources you trust. Some games execute code supplied by mods. Tome will copy the folder without running its contents. '+p,buttons:['Import','Cancel'],defaultId:1,cancelId:1});if(c.response!==0)continue;check();await folderMods.importFolder(folder,p);changed=true;}
+    else if(a.kind==='import'||a.kind==='zip'){let p;if(a.kind==='zip'){const picked=await openDialog(parent,{title:'Choose a trusted mod ZIP',properties:['openFile'],filters:[{name:'ZIP archive',extensions:['zip']}]});p=picked.canceled?'':picked.filePaths[0];}else p=await pick('Choose a single trusted mod folder');if(!p)continue;const c=await dialog.showMessageBox(parent,{type:'warning',message:'Import this mod?',detail:'Only import mods from sources you trust. Some games execute code supplied by mods. Tome will copy the folder without running its contents. '+p,buttons:['Import','Cancel'],defaultId:1,cancelId:1});if(c.response!==0)continue;check();await (a.kind==='zip'?folderMods.importZip(folder,p):folderMods.importFolder(folder,p));changed=true;}
   }return {ok:changed,games:cfg.games};}finally{modsDialogOpen=false;}
 });
 handle('game:addons', async ({id}={})=>{

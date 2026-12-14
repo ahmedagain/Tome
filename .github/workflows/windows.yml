@@ -3,7 +3,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main, 'feature/tome-0.1.0-branding', 'fix/**']
+    branches: [main, 'feature/tome-0.1.0-branding', 'feature/tome-1.2.0', 'fix/**']
   workflow_dispatch:
 permissions:
   contents: read
