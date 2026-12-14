@@ -51,7 +51,7 @@ async function start() {
   let r = null; try { r = await D.updates.check(D.version, false); } catch {}
   if (!r || r.error) return set({ state: 'error', error: 'Couldn\'t reach the Tome releases. Try again later.' });
   if (!r.newer) return set({ state: 'idle' });
-  let asset = null; for (const rel of D.updates.releases(r.latest)) { asset = updater.pickAsset(rel, { repos: D.updates.REPOS }); if (asset) break; }
+  let asset = null, delta = null; for (const rel of D.updates.releases(r.latest)) { asset = updater.pickAsset(rel, { repos: D.updates.REPOS }); if (asset) { delta = updater.pickDelta(rel,asset,D.version,D.updates.REPOS); break; } }
   if (!asset) return set({ state: 'error', version: r.latest, error: `Tome ${r.latest} has no verified setup download for this computer yet. Use the release page instead.` });
   ctrl = new AbortController(); const signal = ctrl.signal, v = asset.version;
   set({ state: 'downloading', version: v, pct: 0 });
@@ -62,15 +62,31 @@ async function start() {
     try {
       if (process.platform === 'win32') {
         const dir = path.join(updateDir(), keep.safeVer(v)); fs.rmSync(dir, { recursive: true, force: true });
-        const setup = tmp = path.join(dir, asset.name);
-        const got = await updater.download(asset, setup, { version: D.version, onProgress, signal, requireHash:true });
-        set({ state: 'unpacking', version: v });
-        const root=path.join(dir,'files');
-        const files=await updater.stageSetup(setup,root,got.sha256,{signal});
+        const root=path.join(dir,'files');let files;
+        if(delta){
+          const patch=path.join(dir,delta.name);
+          try{
+            const got=await updater.download(delta,patch,{version:D.version,onProgress,signal,requireHash:true});
+            set({state:'unpacking',version:v});
+            files=await require('./update-delta').stage(s.exe,patch,root,D.version,v,got.sha256,signal);
+            log('Verified incremental update ready');
+          }catch(e){
+            if(signal.aborted)throw e;
+            log('Incremental update unavailable, using full setup:',e.message);
+            fs.rmSync(root,{recursive:true,force:true});
+            set({state:'downloading',version:v,pct:0});
+          }finally{fs.rmSync(patch,{force:true});}
+        }
+        if(!files){
+          const setup=tmp=path.join(dir,asset.name);
+          const got=await updater.download(asset,setup,{version:D.version,onProgress,signal,requireHash:true});
+          set({state:'unpacking',version:v});
+          files=await updater.stageSetup(setup,root,got.sha256,{signal});
+          fs.rmSync(setup,{force:true});
+        }
         const pairs=updater.planWindows({root,files,appRoot:D.appRoot(),realExe:s.exe,exeName:'Tome.exe'});
-        fs.rmSync(setup,{force:true});
-        staged = { version: v, dir, pairs };
-        log('Update now: ready,', pairs.length, 'file(s) to copy', got.verified ? '(checksum matched)' : '(size matched)');
+        staged={version:v,dir,pairs};
+        log('Update now: ready,',pairs.length,'verified file(s)');
       } else {
         const dest = tmp = path.join(path.dirname(s.appImage), `.Boxshelf-${keep.safeVer(v)}.AppImage.new`);
         const got = await updater.download(asset, dest, { version: D.version, onProgress, signal });
