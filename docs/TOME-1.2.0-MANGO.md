@@ -1,0 +1,52 @@
+# Tome 1.2.0 — Mango integration roadmap
+
+## Goal
+Keep the name Tome and the physical-collection identity. Replace the awkward Windows Home layout with a Mango-inspired console carousel and all-games grid, retaining existing console shelves, cases, spines, manuals, museum, and launch transitions. Use subtle Aero-like glass, user-selected themes, clear focus, and consistent controller navigation. The retired Tome theme stays retired.
+
+## Audited baselines
+- Tome main: 4d9b3435e1ff7b54f7788fa830505b6f067c9de1 (v1.1.3).
+- Mango main: 80b03887b5ff02e01a2cdfeddafa1514d2a53b5b (README v0.7.0; Linux beta also exists). Both GPL v3; retain provenance and corresponding source for any direct port. No third-party artwork or binaries automatically become redistributable.
+- Mango is Tauri v2/Rust/React; Tome is Electron/JS. Port behavior using Tome adapters; do not graft two runtime stacks together.
+- Tome deliberately disabled PC/Steam/streaming channels. Native recomp support needs an explicitly scoped new entry kind and launch adapter, not wholesale restoration of those old integrations.
+
+## Feature parity matrix
+
+| Area | Mango reference | Tome implementation target |
+|---|---|---|
+| Library | src/components/library/CarouselView.tsx, GridView.tsx; hooks/useAppNavigation.ts | Home carousel/grid, persistent view, actions dock; preserve existing console shelves and stable IDs |
+| Discovery | scanner/*, drives/*, dumps/* | Opt-in multi-drive discovery, missing vs unplugged state, reconciliation, manifests, manual native recomp entries |
+| Catalog | catalog.json, catalog/*, CatalogView.tsx | 311 entries observed in source; validate remote catalog, group variants, cache offline, install from official project releases only |
+| Setup | recomp_setup.rs, PrepareWizardModal.tsx, updater/prepare.rs | Select local lawful dumps/update/DLC and build options; validate identities, stream progress, no game/key distribution |
+| Mods | mods.rs, GameModsTab.tsx | Folder toggle/import now; ZIP staging, per-adapter native INI order, conflict handling and controller-first in-app panel later |
+| Saves | backups.rs, GameBackupsTab.tsx | Per-game save discovery, timestamps/notes, pre-restore and pre-update snapshots, transactional restore |
+| Graphics | graphics.rs, GraphicsView.tsx, runtimes.rs | Per-game capability mapping, global overrides and presets; local runtime DLL vault where licensed and supported |
+| Launch | launcher/*, emulation/* | Preserve Tome emulator support and add native recomp path, track process/playtime, graceful stop, optional pinned gopher64/ares |
+| Artwork | artwork/*, CoverArt.tsx | Keep Tome physical art and artwork studio; add official-cover provider and offline thumbnail cache |
+| Updates | self_update/*, updater/*, UpdatesModal.tsx | Per-game releases plus verified app update/restart; optional signed delta tied to exact base; full installer fallback |
+| Diagnostics | diagnostics/*, GameDiagnosticsTab.tsx | Controller backend and slot diagnosis, game logs and anonymized reports |
+| Settings | settings/*, SetupGuide.tsx | Folder/drive wizard, console toggles, per-game overrides, optional sounds and localization |
+
+## Prior requests to preserve
+- Home stays named Home; other console tabs largely unchanged; add all games including never played.
+- Per-game add-ons/DLC must be actually consumed through a validated native installer or supported launch adapter, not merely linked. Keep unsupported cases honest.
+- Fix controller detected by UI but unavailable in-game (XInput is not the same as SDL/HID). Preserve existing mappings; diagnose hotplug, focus, native device names and virtual-pad conflicts.
+- Install app updates inside Tome, verify downloads, restart automatically after approved update when no game is running. Prefer delta updates rather than redownloading the entire ~83 MB package; safe full fallback.
+- Retain branding, custom themes, saved selection, favorites, search, hidden games, order, random game, recent additions, collection counts and artwork progress/retry. Preserve existing settings and data.
+
+## Current branch implementation
+- Home carousel + grid, persisted view, search/add buttons and play/details/inspect/favorite dock. Keyboard F or controller Y tap toggles Home view (hold Y still favorites); shoulder buttons page Home; console shelf controls unchanged.
+- Folder mod manager exposed in Details > Your copy and More. User explicitly selects actual per-game folder. Local folder import stages before publish; disable/enable moves whole directories into/out of an adjacent .tome-disabled folder. No destructive delete, no arbitrary automatic DLC installation, no INI or ZIP support yet. Launch/restart guard while manager open; kid mode blocked.
+- Added source-level Home view and folder-mod tests, wired Windows CI. JS syntax checked; Windows GUI, game compatibility and packaged CI require verification. Keep v1.1.3 version metadata until release gate passes.
+
+## Release gates
+1. Windows packaged smoke, existing test suite and mod tests pass; Home with zero/one/large libraries and missing art, theme changes, scaling, reduced motion, keyboard, Xbox, DualSense and Switch controllers.
+2. Launch game from both Home views and console shelf; return to same selection; inspect/manual/museum and all legacy behavior work.
+3. Add native recomp schema, manifest and launch integration; verify real supported games; scanner cannot treat DLC, update files or arbitrary executables as base games.
+4. Complete adapter-specific mods, save backups, game install/update catalog, graphics/diagnostics and safe self-update delta. Never claim unsupported engine operations work.
+5. Verify migration from existing installs; protect saves/settings and rollback; no unpublished game binaries or keys.
+6. Update package/lock/README/What's New together to 1.2.0 and publish only after successful review and packaging.
+
+## Sources
+- https://github.com/therealshulgin/mango/tree/80b03887b5ff02e01a2cdfeddafa1514d2a53b5b
+- https://github.com/ahmedagain/Tome/tree/4d9b3435e1ff7b54f7788fa830505b6f067c9de1
+- Project chat excerpts supplied to the current conversation; full original transcript was not available.
