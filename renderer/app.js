@@ -232,7 +232,7 @@ $("volBtn").addEventListener("click",()=>{const v=curVol();setVol(v>0?0:(volPrev
 
 function buildHome(){
   const favs=favSet(),seen=new Set(),items=[];
-  const all=[];allShelves.forEach((sh,i)=>{if(sh.kind==="home")return;(sh._base||sh.items).forEach(g=>{if(isGame(g)){g._shelf=i;all.push(g)}})});
+  const all=[],known=new Set();allShelves.forEach((sh,i)=>{if(sh.kind==="home")return;(sh._base||sh.items).forEach(g=>{if(isGame(g)&&!known.has(g.id)){known.add(g.id);g._shelf=i;all.push(g)}})});
   // (Android 0.3.2: Home shows the most played games, then the favourites; Windows keeps the most recent first)
   const hv=g=>HIST[g.id]||{},rank=ON_ANDROID?(a,b)=>(hv(b).ms||0)-(hv(a).ms||0)||(hv(b).count||0)-(hv(a).count||0)||(hv(b).last||0)-(hv(a).last||0):(a,b)=>HIST[b.id].last-HIST[a.id].last;
   all.filter(g=>HIST[g.id]&&HIST[g.id].count).sort(rank).slice(0,12).forEach(g=>{seen.add(g.id);items.push(g)});
@@ -432,6 +432,8 @@ function homeGrid(){
   [...grid.children].forEach(b=>{const selected=+b.dataset.index===sel;b.classList.toggle("selected",selected);b.setAttribute("aria-current",selected?"true":"false")});
   $("homeTotal").textContent=items.length+" games · "+(items.length?start+1:0)+"–"+Math.min(start+HOME_PAGE,items.length);
   $("homePrev").disabled=start===0;$("homeNext").disabled=start+HOME_PAGE>=items.length;
+  const previewKey=g?String(g.id)+":"+String(g.title)+":"+String(g.art&&g.art.front||"")+":"+String(g.info&&g.info.overview||""):"empty";
+  if(host.dataset.previewKey===previewKey)return;host.dataset.previewKey=previewKey;
   $("homePreviewTitle").textContent=g?g.title:"Your collection starts here";
   $("homePreviewConsole").textContent=g?(shelfFor(g)||{}).name||"":"Add games through Setup";
   $("homePreviewDesc").textContent=g?(descFor(g)||"No description available yet."):"Your games appear together here. Add a game folder to get started.";

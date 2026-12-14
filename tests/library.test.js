@@ -32,5 +32,5 @@ test('Home includes never-played games, deduplicates favorites and retains conso
   const context={HOME:home,allShelves:[home,sh1,sh2],shelves:[home,sh1,sh2],sysIdx:0,HIST:{z:{count:1,last:99}},favSet:()=>new Set(['z','b']),isGame:g=>g.kind==='rom',ON_ANDROID:false,ANDROID:false,cfgInfo:{config:{ui:{collections:[]}}},autoNeeded:()=>false,cur:()=>home};
   vm.runInNewContext(src.slice(from,to)+'\nbuildHome()',context);
   assert.deepEqual(Array.from(home.items,x=>x.id),['z','b','a']);assert.equal(context.shelves[0],home);assert.equal(context.shelves[1],sh1);assert.equal(context.shelves[2],sh2);
-  assert.equal(sh1.items.length,2);assert.equal(sh2.items.length,2);
+  assert.equal(sh1.items.length,2);assert.equal(sh2.items.length,2);assert.equal(a._shelf,1);
 });

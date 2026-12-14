@@ -49,10 +49,10 @@ async function start() {
   if (['downloading', 'unpacking', 'ready', 'installing'].includes(st.state)) return view();
   const s = support(); if (!s.ok) return set({ state: 'error', error: WHY[s.why] });
   let r = null; try { r = await D.updates.check(D.version, false); } catch {}
-  if (!r || r.error) return set({ state: 'error', error: 'Couldn\'t reach the beta page. Try again later.' });
+  if (!r || r.error) return set({ state: 'error', error: 'Couldn\'t reach the Tome releases. Try again later.' });
   if (!r.newer) return set({ state: 'idle' });
   let asset = null; for (const rel of D.updates.releases(r.latest)) { asset = updater.pickAsset(rel, { repos: D.updates.REPOS }); if (asset) break; }
-  if (!asset) return set({ state: 'error', version: r.latest, error: `Boxshelf ${r.latest} has no download for this computer yet. Try again later, or get it from its page.` });
+  if (!asset) return set({ state: 'error', version: r.latest, error: `Tome ${r.latest} has no verified setup download for this computer yet. Use the release page instead.` });
   ctrl = new AbortController(); const signal = ctrl.signal, v = asset.version;
   set({ state: 'downloading', version: v, pct: 0 });
   log('Update now:', asset.name, `(${(asset.size / 1048576).toFixed(1)} MB${asset.sha256 ? ', SHA-256 from GitHub' : asset.sumsUrl ? ', SHA256SUMS' : ', size check only'})`);
@@ -86,7 +86,7 @@ async function start() {
     } catch (e) {
       staged = null;
       if (process.platform === 'win32') { try { fs.rmSync(path.join(updateDir(), keep.safeVer(v)), { recursive: true, force: true }); } catch {} } else if (tmp) { try { fs.rmSync(tmp, { force: true }); } catch {} }
-      if (e.code === 'canceled') { log('Update now: canceled'); set({ state: 'idle' }); }
+      if (e.code === 'canceled' || signal.aborted) { log('Update now: canceled'); set({ state: 'idle' }); }
       else { log('Update now failed:', e.code || '', e.message); set({ state: 'error', version: v, error: e.message }); }
     } finally { ctrl = null; }
   })();

@@ -1615,7 +1615,7 @@ function emuMadeFor(exe, titleId) {
 }
 function titleIdOf(systemId, file) { try { if (systemId === 'ps5') { const id = kyty.titleId(file); if (id) return id; } if (systemId === 'sw2') return nx2.titleId(file); /* (PS5: the game's own param.json; a folder's name can carry another region's id) */ const m = /\b([A-Z]{4}\d{5})\b/.exec(file); if (m) return m[1]; if (systemId === 'ps4') { const sfo = path.join(path.dirname(file), 'sce_sys', 'param.sfo'); const b = fs.readFileSync(sfo); const t = /([A-Z]{4}\d{5})/.exec(b.toString('latin1')); if (t) return t[1]; } } catch {} return ''; }
 handle('game:addons', async ({id}={})=>{
-  if(launching||launcher.isRunning())throw Error('Close the running game first.');
+  busyCheck();
   const m=/^([a-z0-9]+):(.+)$/i.exec(String(id||'')),def=m&&CONSOLES.find(c=>c.id===m[1]);
   if(!def)throw Error('Only console games can link add-ons.');
   const {sc,file}=gameFile(def.id,m[2]);
@@ -1715,6 +1715,7 @@ handle('sw2:builds', async ({ file }) => {
   return { builds: list, nup, first: first ? first.exe : '' };
 });
 handle('launch:game', async ({ systemId, file, emulator }) => {
+  busyCheck();
   let { sc } = gameFile(systemId, file);
   // Switch 2: the build chosen at Play (only one of the listed builds), remembered as this game's first offer next time
   if (systemId === 'sw2' && emulator) {
@@ -1731,7 +1732,7 @@ handle('launch:game', async ({ systemId, file, emulator }) => {
   // (Switch 2 started without a choice, its shelf build gone: the newest build that can open the game)
   if (systemId === 'sw2' && !paths.isFile(sc.emulator)) { const b = (await nx2.builds(sw2Roots())).filter(x => !/\.nup$/i.test(file) || x.nup).sort((a, c) => c.date - a.date)[0]; if (b) sc = { ...sc, emulator: b.exe }; }
   }
-  if (launching || launcher.isRunning()) throw new Error(launcher.busyMessage()); // (beta.10: names what's running)
+  busyCheck(); // Recheck after async emulator selection, including update restart lock.
   launching = true; coversForGame();
   try {
     // (beta.12) a RomM game not on this PC yet: downloaded first (its progress on the boot slide), then started like any game
