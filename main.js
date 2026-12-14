@@ -1,5 +1,5 @@
 // Boxshelf — TV-style launcher for emulators, Steam and media apps.
-const { app, BrowserWindow, ipcMain, dialog, protocol, shell, net, nativeImage, session, safeStorage, screen } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, protocol, shell, net, nativeImage, session, safeStorage, screen, globalShortcut } = require('electron');
 const crypto = require('crypto');
 const { spawn } = require('child_process');
 const url = require('url');
@@ -622,16 +622,28 @@ function coverWhileStarting(seconds) {
   return seconds;
 }
 
+const SESSION_ACCELERATOR = 'Control+Shift+F12';
+function sessionShortcut(enable) {
+  if (process.platform !== 'win32') return false;
+  try {
+    if (!enable) { if (globalShortcut.isRegistered(SESSION_ACCELERATOR)) globalShortcut.unregister(SESSION_ACCELERATOR); return false; }
+    if (globalShortcut.isRegistered(SESSION_ACCELERATOR)) return true;
+    const ok=globalShortcut.register(SESSION_ACCELERATOR,()=>{if (launcher.isRunning() && cfg.ui.homeMenu !== false) Promise.resolve(homemenu.toggle()).catch(e=>log('home keyboard shortcut:',e.message));});
+    if (!ok) log('In-game keyboard shortcut unavailable: Ctrl+Shift+F12');
+    return ok;
+  } catch(e) { log('In-game keyboard shortcut:',e.message); return false; }
+}
 function watchPad(opts) {
   opts = opts || {}; lastPadOpts = opts;
   // (the helper keeps Boxshelf's see-through window below the running game: above it, the taskbar showed over the game)
   try { if (alive()) { const b = win.getNativeWindowHandle(); padwatch.setSelf(b.length >= 8 ? b.readBigUInt64LE(0).toString() : String(b.readUInt32LE(0))); } } catch {}
   const home = cfg.ui.homeMenu !== false && !!opts.home;
+  sessionShortcut(home && !!opts.appPid);
   if (cfg.ui.quitCombo === false && !(opts.mouse || opts.fullscreenKey || home)) return;
   // with the quit combo turned off, use a mask no pad can press so only the other duties remain
   const combo = cfg.ui.quitCombo === false ? null : (cfg.ui.quitComboKeys || 'l3+r3');
   padwatch.start(combo || 'none', 900, () => { log('Quit combo: closing', launcher.isRunning() ? 'emulator' : 'nothing'); if (launcher.isRunning()) coverForQuit(); closeGame(); },
-    { ...opts, home, nin: true, taskbarHidden: tbHidden, onWindow: opts.appPid ? onGameWindow : undefined, cmdFile: path.join(app.getPath('temp'), `boxshelf-pad-${process.pid}.txt`), onHome: kind => { homemenu.setMeta({ glyphs: kind || shelfGlyphs }); /* the menu shows the buttons of the pad that opened it (an XInput pad: the shelf's last prompts) */ Promise.resolve(homemenu.open()).catch(e => log('home menu', e && e.message)); }, onButton: (b, d) => homemenu.button(b, d), isMenuOpen: () => homemenu.isOpen(), onFullscreen: opts.appPid ? liftCover : undefined,
+    { ...opts, home, backHome: true, nin: true, taskbarHidden: tbHidden, onWindow: opts.appPid ? onGameWindow : undefined, cmdFile: path.join(app.getPath('temp'), `boxshelf-pad-${process.pid}.txt`), onHome: kind => { homemenu.setMeta({ glyphs: kind || shelfGlyphs }); /* the menu shows the buttons of the pad that opened it (an XInput pad: the shelf's last prompts) */ Promise.resolve(homemenu.open()).catch(e => log('home menu', e && e.message)); }, onButton: (b, d) => homemenu.button(b, d), isMenuOpen: () => homemenu.isOpen(), onFullscreen: opts.appPid ? liftCover : undefined,
       keepUp: () => launcher.isRunning() && !quitCover }); // (beta.10: a helper that dies mid-game is started again, not during a Quit)
 }
 // (beta.12, Linux) a Flatpak emulator that closed at once on a game outside your home folder (an SD card, a USB drive):
@@ -655,7 +667,7 @@ function onExit(info) {
   if (quick) { const def = CONSOLES.find(c => c.id === lastLaunch.systemId); info = { ...info, quick: true, emulatorName: (lastLaunch.exe && path.basename(lastLaunch.exe, path.extname(lastLaunch.exe))) || (def && def.emulatorName) || 'The emulator', flatpakFix: flatpakFix(lastLaunch) }; log('Emulator closed before gameplay:', info.emulatorName, 'code', info.code, info.ms + ' ms'); }
   if (info && info.stderr) { const { stderr, ...publicInfo } = info; info = publicInfo; }
   if (quitAt) { log('game closed', Date.now() - quitAt, 'ms after Quit' + (Date.now() - quitAt > 2400 ? ' (had to be forced)' : '')); quitAt = 0; }
-  padwatch.stop(); homemenu.end(); if (info && (info.failedToStart || info.quick)) historyUndo(); else historyEnd();
+  sessionShortcut(false); padwatch.stop(); homemenu.end(); if (info && (info.failedToStart || info.quick)) historyUndo(); else historyEnd();
   if (coverTimer && coverTimer.keep) clearInterval(coverTimer.keep);
   // the emulator died inside the cover window: undo the temporary fullscreen too
   if (coverWindowed && alive()) { try { win.setFullScreen(false); } catch {} coverWindowed = false; }
@@ -683,7 +695,7 @@ function coverDeadline(seconds) {
 function historyTrack(id) { histOpen = { id: String(id).slice(0, 1024), at: Date.now(), prev: null }; }
 // a Steam / store game that never showed up within 90 s: today's behaviour, the shelf with "Running through Steam"
 function watchGaveUp() {
-  clearQuitCover(); padwatch.stop(); homemenu.end(); linuxpad.end(); // (beta.12: the Linux pad watcher a watched Steam game started)
+  clearQuitCover(); sessionShortcut(false); padwatch.stop(); homemenu.end(); linuxpad.end(); // (beta.12: the Linux pad watcher a watched Steam game started)
   if (coverTimer) { clearInterval(coverTimer.keep); clearTimeout(coverTimer); coverTimer = null; }
   if (coverWindowed && alive()) { try { win.setFullScreen(false); } catch {} coverWindowed = false; }
   padwatch.cover(false); bringBack();
@@ -933,12 +945,13 @@ ipcMain.on('shelf:openMenu', () => openShelfMenu(true));
 ipcMain.on('shelf:menuKey', (e, k) => { const map = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'ok', Escape: 'cancel', Backspace: 'cancel', Home: 'home' } /* keys mean select / back whichever face button confirms */; const b = map[k && k.key]; if (b) homemenu.button(b, !!k.down); });
 // the overlay reports the chosen action; the shelf adds what it knows about the game (title, cover, colour, prompts)
 const HOME_ACTIONS = ['resume', 'save', 'load', 'shot', 'quit', 'sleep', 'restart', 'shutdown', 'quitapp', 'shelfhome', 'museum', 'settings', 'desktop']; // (beta.12: desktop = Seamless play's Go to desktop)
-ipcMain.on('home:act', (e, a) => homemenu.act(HOME_ACTIONS.includes(a) ? a : 'resume')); // anything unexpected still closes the menu properly
+ipcMain.on('home:act', (e, a) => { if (homemenu.ownsSender(e.sender) && HOME_ACTIONS.includes(a)) Promise.resolve(homemenu.act(a)).catch(err=>log('home menu action:',err.message)); });
+ipcMain.handle('home:preferences', (e, patch) => homemenu.ownsSender(e.sender) ? homemenu.preferences(patch) : null);
 ipcMain.on('home:meta', (e, m) => { if (!m || typeof m !== 'object') return; const str = v => typeof v === 'string' ? v.slice(0, 4000000) : undefined;
   homemenu.setMeta({ title: str(m.title), cover: str(m.cover), accent: /^#[0-9a-f]{3,8}$/i.test(m.accent || '') ? m.accent : undefined, glyphs: glyphsOf(m.glyphs), layout: cfg.ui.homeLayout === 'center' ? 'center' : 'side' }); });
 emucfg.init(log);
 modelfind.init(log);
-app.on('will-quit', () => { try { config.flush(); } catch {} }); // (beta.9: settings still waiting to be written go to disk now)
+app.on('will-quit', () => { sessionShortcut(false); try { config.flush(); } catch {} }); // (beta.9: settings still waiting to be written go to disk now)
 app.on('before-quit', () => { if (tbHidden) { tbHidden = false; padwatch.stop(); padwatch.taskbarSync(true); try { fs.unlinkSync(tbMark()); } catch {} log('Taskbar back (Tome quitting)'); } /* (beta.6) */ clearTimeout(scaleT); historyEnd(); companion.stop().catch(() => {}); /* the phone companion's server and its connections */ padwatch.stop(); wiimote.stop(); homemenu.end(); modelfind.stop(); clearQuitCover(); clearTimeout(focusOnlyT); if (coverTimer) { clearInterval(coverTimer.keep); clearTimeout(coverTimer); coverTimer = null; }
   romWatchers.forEach(w => { try { w.close(); } catch {} }); romWatchers = []; clearTimeout(romWatchT); clearTimeout(iconLateT); Object.values(retestT).forEach(clearTimeout); if (moving) clearTimeout(moving.t); });
 function handle(name, fn) {
