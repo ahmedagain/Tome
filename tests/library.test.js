@@ -24,3 +24,13 @@ test('renderer shelf builder never creates emulator cases, even with legacy sett
   assert.equal(shelves[0].items.length,1);assert.equal(shelves[0].items[0].id,'game');
   assert.equal(context.prepare([{id:'wii',kind:'console',hasEmulator:true,games:[]}])[0].items[0].kind,'setup');
 });
+
+test('Home includes never-played games, deduplicates favorites and retains console shelf references',()=>{
+  const src=fs.readFileSync(path.join(__dirname,'../renderer/app.js'),'utf8'),from=src.indexOf('function buildHome(){'),to=src.indexOf('// (beta.14) automatic shelves:',from);
+  assert.ok(from>=0&&to>from);
+  const home={id:'home',kind:'home'},g=(id,title)=>({id,title,kind:'rom'}),a=g('a','Alpha'),z=g('z','Zelda'),b=g('b','Beta'),sh1={id:'wii',kind:'console',items:[z,a]},sh2={id:'ps3',kind:'console',items:[b,a]};
+  const context={HOME:home,allShelves:[home,sh1,sh2],shelves:[home,sh1,sh2],sysIdx:0,HIST:{z:{count:1,last:99}},favSet:()=>new Set(['z','b']),isGame:g=>g.kind==='rom',ON_ANDROID:false,ANDROID:false,cfgInfo:{config:{ui:{collections:[]}}},autoNeeded:()=>false,cur:()=>home};
+  vm.runInNewContext(src.slice(from,to)+'\nbuildHome()',context);
+  assert.deepEqual(Array.from(home.items,x=>x.id),['z','b','a']);assert.equal(context.shelves[0],home);assert.equal(context.shelves[1],sh1);assert.equal(context.shelves[2],sh2);
+  assert.equal(sh1.items.length,2);assert.equal(sh2.items.length,2);assert.equal(a._shelf,1);
+});

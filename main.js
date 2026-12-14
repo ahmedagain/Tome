@@ -60,6 +60,7 @@ const addgames = require('./main/addgames'); // (beta.7) Add games: several at o
 const x360 = require('./main/x360');
 const n3ds = require('./main/n3ds');
 const kyty = require('./main/kyty'); // PS5: Kyty's launch settings and the KytyJets preset
+const addons = require('./main/addons');
 const nx2 = require('./main/nx2'); // Switch 2: unpacked games and their newest update
 const wiimote = require('./main/wiimote'); // the Wii remote on the shelf (through a DolphinBar)
 const padsense = require('./main/padsense'); // which real controllers are plugged in (button prompts)
@@ -379,7 +380,7 @@ function createWindow() {
       if (checking || finished || smokeWindow.isDestroyed() || smokeWindow.webContents.isLoading()) return;
       checking = true;
       try {
-        const status = await smokeWindow.webContents.executeJavaScript("({ title: document.title, bridge: !!window.boxshelf, setup: document.getElementById('setup')?.getAttribute('aria-hidden') === 'false', shelf: !!document.getElementById('scene'), splashGone: !document.getElementById('splash'), theme: document.body.classList.contains('theme-tome'), brand: !!document.querySelector('.su-brand')?.textContent.includes('Tome') })");
+        const status = await smokeWindow.webContents.executeJavaScript("({ title: document.title, bridge: !!window.boxshelf, setup: document.getElementById('setup')?.getAttribute('aria-hidden') === 'false', shelf: !!document.getElementById('scene'), splashGone: !document.getElementById('splash'), theme: document.body.classList.contains('theme-midnight'), brand: !!document.querySelector('.su-brand')?.textContent.includes('Tome') })");
         if (status.title === 'Tome' && status.bridge && status.setup && status.shelf && status.splashGone && status.theme && status.brand) {
           status.session = await require('./main/session-smoke').run({
             app, BrowserWindow, launcher, padwatch, homemenu, watchPad, stepAside, stepIn,
@@ -805,10 +806,15 @@ homemenu.init({ padwatch, log, getWin: () => (alive() ? win : null), getUi: () =
   controllerInfo: async (meta, requested) => {
     if(process.platform!=='win32'||!launcher.isRunning()||!meta.file||!meta.exe||!paths.isFile(meta.exe))return null;
     const supported=controllerProfile.supported(meta.systemId,meta.exe);
-    if(requested!==undefined){if(!supported)throw Error('Use native controller settings for this emulator.');const p=controllerProfile.normalize(requested);if(!(await padsense.xinputSlots()).includes(p.slot))throw Error('That XInput controller is no longer connected.');return {profile:p};}
-    const slots=await padsense.xinputSlots();
+    if(requested!==undefined){if(!supported)throw Error('Use native controller settings for this emulator.');const p=controllerProfile.normalize(requested);if(p.device){const current=controllerProfile.current(meta.systemId,meta.exe),native=await padsense.sdlDevices(meta.exe);if(p.device!==current?.device&&!native.includes(p.device))throw Error('That SDL device is no longer listed. Use the emulator’s native controller settings.');return {profile:p};}const snap=await padwatch.controllerSnapshot(),probe=snap.ok?null:await padsense.probeXInput();const detected=padsense.combineControllers(snap,probe,[]);if(detected.probeOk&&!detected.slots.includes(p.slot))throw Error('That XInput controller is not connected. For PlayStation or Nintendo devices, use native controller mapping.');if(!detected.probeOk&&!requested.manual)throw Error('Controller detection failed. Choose a slot manually or use native settings.');return {profile:p};}
+    const snapshot=await padwatch.controllerSnapshot();
+    const [probe,physical]=await Promise.all([snapshot.ok?Promise.resolve(null):padsense.probeXInput(),padsense.list()]);
+    const detection=padsense.combineControllers(snapshot,probe,physical);
+    log('Controller detection:', JSON.stringify(detection));
     let config=null;try{if(supported)config=controllerProfile.current(meta.systemId,meta.exe);}catch(e){log('Controller config read:',e.message);}
-    return {supported:!!config,slots,config,system:meta.systemId,emulator:path.basename(meta.exe)};
+    const sdl=supported?await padsense.sdlDevices(meta.exe):[];
+    if(config&&controllerProfile.sdlDevice(config.device)&&!sdl.includes(config.device))sdl.push(config.device);
+    return {supported:!!config,...detection,sdl,config,system:meta.systemId,emulator:path.basename(meta.exe)};
   },
   onController: (meta,profile) => {
     if(!launcher.isRunning()||!meta.file||!paths.isFile(meta.exe))return;
@@ -1019,7 +1025,7 @@ handle('clipboard:text', () => { const { clipboard } = require('electron'); retu
 handle('config:get', () => ({ config: cfg, consoles: CONSOLES.map(c=>({...c,downloadOptions:emudownload.optionsFor(c)})), apps: [], appRoot: paths.appRoot(), version: app.getVersion(), hasInfo: covers.hasInfo(), settingsBlocked: config.blocked() }));
 // (1.82) Settings → About: the newest beta (force: ask GitHub now, not the answer from this start) and the page's links
 handle('app:updateCheck', ({ force } = {}) => updates.check(app.getVersion(), !!force).then(r => ({ ...r, links: updates.LINKS })));
-updateflow.init({ app, handle, log, updates, version: app.getVersion(), appRoot: () => paths.appRoot(), getCfg: () => cfg, isGameRunning: () => launcher.isRunning(), flushConfig: () => config.flush(), send: (ch, x) => { if (alive()) win.webContents.send(ch, x); },
+updateflow.init({ app, handle, log, updates, version: app.getVersion(), appRoot: () => paths.appRoot(), getCfg: () => cfg, isGameRunning: () => launching || launcher.isRunning(), flushConfig: () => config.flush(), send: (ch, x) => { if (alive()) win.webContents.send(ch, x); },
   pickFolder: async title => { const r = await openDialog(alive() ? win : undefined, { title, properties: ['openDirectory'] }); return r && !r.canceled && r.filePaths[0] ? String(r.filePaths[0]) : ''; } });
 // (beta.12) the screen mode and the window's place are main's own (F11, Settings → Screen mode): a screen's older copy saved later doesn't undo them
 handle('config:save', next => { if (!next || typeof next !== 'object' || !next.systems || !next.ui) throw new Error('Bad settings.'); scanForget(); return applyCfg({ ...next, art: cfg.art, games: cfg.games, emuSetup: { ...(next.emuSetup || {}), pending: (cfg.emuSetup || {}).pending || [] }, ui: { ...next.ui, sw2Last: cfg.ui.sw2Last, screenMode: cfg.ui.screenMode, windowBounds: cfg.ui.windowBounds }, ...(next.steam && !next.steam.path && steamAuto && cfg.steam && cfg.steam.path === steamAuto ? { steam: { ...next.steam, path: steamAuto } } : {}),
@@ -1613,6 +1619,40 @@ function emuMadeFor(exe, titleId) {
   return ['custom_configs', path.join('user-files', 'custom_configs'), path.join('user', 'custom_configs')].some(k => paths.isFile(path.join(d, k, titleId + '.json')));
 }
 function titleIdOf(systemId, file) { try { if (systemId === 'ps5') { const id = kyty.titleId(file); if (id) return id; } if (systemId === 'sw2') return nx2.titleId(file); /* (PS5: the game's own param.json; a folder's name can carry another region's id) */ const m = /\b([A-Z]{4}\d{5})\b/.exec(file); if (m) return m[1]; if (systemId === 'ps4') { const sfo = path.join(path.dirname(file), 'sce_sys', 'param.sfo'); const b = fs.readFileSync(sfo); const t = /([A-Z]{4}\d{5})/.exec(b.toString('latin1')); if (t) return t[1]; } } catch {} return ''; }
+handle('game:addons', async ({id}={})=>{
+  busyCheck();
+  const m=/^([a-z0-9]+):(.+)$/i.exec(String(id||'')),def=m&&CONSOLES.find(c=>c.id===m[1]);
+  if(!def)throw Error('Only console games can link add-ons.');
+  const {sc,file}=gameFile(def.id,m[2]);
+  const key=def.id+':'+file, parent=alive()?win:undefined;
+  const current=()=>({...((cfg.games||{})[key]||{})});
+  const o=current(), exe=emuPath(gameEmuOverride(def.id,file)||sc.emulator);
+  const inv=addons.inventory(def.id,o.addonsFolder), direct=def.id==='sw2'&&/(^|[\\/])exefs[\\/]main$/i.test(file);
+  const buttons=['Link add-ons folder…'], actions=['link'];
+  if(o.addonsFolder){buttons.push('Open linked folder');actions.push('open');buttons.push('Unlink add-ons');actions.push('unlink');}
+  if(exe&&paths.isFile(exe)){buttons.push('Open emulator to install');actions.push('native');}
+  if(direct){buttons.push('Link full extracted update…');actions.push('update');if(o.updateFolder){buttons.push('Unlink extracted update');actions.push('clearUpdate');}}
+  buttons.push('Cancel');actions.push('cancel');
+  const detail=(o.addonsFolder?o.addonsFolder+'\n'+(inv.exists?inv.count+' candidate package(s)'+(inv.limited?' (scan limited)':''):'Folder missing'):'No add-ons folder linked.')+
+    (inv.files.length?'\n'+inv.files.slice(0,5).join('\n'):'')+(o.updateFolder?'\nExtracted update: '+o.updateFolder:'')+
+    '\n\nLinking a folder does NOT install DLC. '+addons.instructions(def.id,exe)+'\nUse files for this exact game/region. Tome does not delete or modify your DLC packages.';
+  const res=await dialog.showMessageBox(parent,{type:'info',title:'Game add-ons and updates',message:'Add-ons & DLC',detail,buttons,defaultId:0,cancelId:buttons.length-1,noLink:true});
+  const act=actions[res.response]||'cancel';
+  if(act==='cancel')return {ok:false,games:cfg.games};
+  if(act==='open'){if(!inv.exists)throw Error('The linked folder is missing. Choose it again.');const error=await shell.openPath(o.addonsFolder);if(error)throw Error(error);return {ok:false,games:cfg.games};}
+  if(act==='native'){busyCheck();await openNativeControllerSettings({systemId:def.id,exe});return {ok:true,native:true,games:cfg.games};}
+  let patch={};
+  if(act==='link'||act==='update'){
+    const pick=await openDialog(parent,{title:act==='update'?'Select complete extracted update (exefs and romfs)':'Select this game’s DLC / add-ons folder',defaultPath:act==='update'?o.updateFolder:o.addonsFolder,properties:['openDirectory']});
+    if(pick.canceled||!pick.filePaths[0])return {ok:false,games:cfg.games};
+    const folder=addons.clean(pick.filePaths[0]);if(!folder||!fs.statSync(folder).isDirectory())throw Error('Choose an existing folder.');
+    if(act==='update'&&!addons.extractedUpdate(file,folder))throw Error('A complete extracted update with the same readable program ID is required. Use the emulator to install other packages.');
+    patch[act==='update'?'updateFolder':'addonsFolder']=folder;
+  }else patch[act==='clearUpdate'?'updateFolder':'addonsFolder']='';
+  const games={...(cfg.games||{})},v={...current(),...patch};for(const k of ['addonsFolder','updateFolder'])if(!v[k])delete v[k];
+  if(Object.keys(v).length)games[key]=v;else delete games[key];applyCfg({...cfg,games});
+  return {ok:true,games:cfg.games};
+});
 handle('game:emulator', async ({ id }) => {
   const m = /^([a-z0-9]+):(.+)$/i.exec(String(id || '')), def = m && CONSOLES.find(c => c.id === m[1]);
   if (!def) throw new Error('Only console games can have their own emulator.');
@@ -1680,6 +1720,7 @@ handle('sw2:builds', async ({ file }) => {
   return { builds: list, nup, first: first ? first.exe : '' };
 });
 handle('launch:game', async ({ systemId, file, emulator }) => {
+  busyCheck();
   let { sc } = gameFile(systemId, file);
   // Switch 2: the build chosen at Play (only one of the listed builds), remembered as this game's first offer next time
   if (systemId === 'sw2' && emulator) {
@@ -1696,7 +1737,7 @@ handle('launch:game', async ({ systemId, file, emulator }) => {
   // (Switch 2 started without a choice, its shelf build gone: the newest build that can open the game)
   if (systemId === 'sw2' && !paths.isFile(sc.emulator)) { const b = (await nx2.builds(sw2Roots())).filter(x => !/\.nup$/i.test(file) || x.nup).sort((a, c) => c.date - a.date)[0]; if (b) sc = { ...sc, emulator: b.exe }; }
   }
-  if (launching || launcher.isRunning()) throw new Error(launcher.busyMessage()); // (beta.10: names what's running)
+  busyCheck(); // Recheck after async emulator selection, including update restart lock.
   launching = true; coversForGame();
   try {
     // (beta.12) a RomM game not on this PC yet: downloaded first (its progress on the boot slide), then started like any game
@@ -1740,14 +1781,14 @@ async function launchGameNow(systemId, file, sc) {
   if (ipl && sc.hideDolphinWarnings) extra.push('-C', 'Dolphin.Interface.UsePanicHandlers=False');
   if(process.platform==='win32'&&cfg.emuSetup.auto!==false&&controllerProfile.supported(systemId,sc.emulator)){
     try{const current=controllerProfile.current(systemId,sc.emulator);if(current&&!current.configured&&!current.device&&(!current.source||current.source==='1')){
-      const slots=await padsense.xinputSlots();if(slots.length===1){const r=controllerProfile.apply(systemId,sc.emulator,{...current.profile,slot:slots[0]},{onlyEmpty:true});if(!r.skipped)log('Automatic controller profile:',r.device,systemId);}
+      const snap=await padwatch.controllerSnapshot(),probe=snap.ok?null:await padsense.probeXInput();const {slots}=padsense.combineControllers(snap,probe,[]);const native=slots.length?[]:await padsense.sdlDevices(sc.emulator);if(slots.length===1||native.length===1){const profile={...current.profile,slot:slots[0]||0,...(native.length===1?{device:native[0]}:{})};const r=controllerProfile.apply(systemId,sc.emulator,profile,{onlyEmpty:true});if(!r.skipped)log('Automatic controller profile:',r.device,systemId);}
     }}catch(e){log('Automatic controller profile skipped:',e.message);}
   }
   await setupPending(sc.emulator); // (beta.7) Set up for me, waiting for this emulator's settings file (made by its first run)
   emucfg.beforeLaunch(systemId, sc.emulator, { quitCombo: cfg.ui.quitCombo === false ? null : (cfg.ui.quitComboKeys || 'l3+r3') }); extra.push(...emucfg.launchArgs(systemId, sc.emulator)); // Dolphin: borderless + no stop question for this run only
   // 3DS .cia: installed into Azahar the first time (the boot slide shows how far), then the installed copy is booted
   let rom = systemId === 'n3ds' ? await n3ds.bootFile(file, sc.emulator, t => { if (alive()) win.webContents.send('launch:status', String(t)); }) : file;
-  if (systemId === 'sw2') { rom = nx2.bootFile(file); log('Switch 2 launch:', path.basename(nx2.gameRoot(file)), rom !== file ? '(newest update)' : ''); } // (an unpacked game: its newest update's exefs\main)
+  if (systemId === 'sw2') { rom = nx2.bootFile(file); const linked=(cfg.games[systemId+':'+file]||{}).updateFolder;if(linked){const updated=addons.extractedUpdate(file,linked);if(!updated)throw Error('The linked extracted update is missing or no longer matches this game. Relink or unlink it in Add-ons & DLC.');rom=updated;} log('Switch 2 launch:', path.basename(nx2.gameRoot(file)), rom !== file ? '(newest update)' : ''); } // (an unpacked game: its newest update's exefs\main)
   // PS5 (Kyty): the game's folder, with the Kyty launcher's settings, the game's patch file and the build's preset
   let env = null;
   // (PS5: Settings pointed at Kyty's launcher: the game itself starts in kyty_emulator.exe beside it; no emulator there = the launcher)
@@ -1919,7 +1960,7 @@ handle('rocket:systems', async ({ exe } = {}) => {
   return { list: list.map(s => ({ name: s.name, ready: s.ready })), names };
 });
 // (busy check first: a .cia still installing, or a game running, must not have its emulator's settings rewritten under it)
-const busyCheck = () => { if (launching || launcher.isRunning()) throw new Error(launcher.busyMessage()); }; // (beta.10: names what's running)
+const busyCheck = () => { if (updateflow.blocksLaunch()) throw Error('Tome is restarting to update.'); if (launching || launcher.isRunning()) throw new Error(launcher.busyMessage()); }; // (beta.10: names what's running)
 // (beta.10) a game's title for that message: the shelf's (the last scan), else its file or folder name, never a path
 function gameTitleOf(systemId, file) { try { const s = (lastLib || []).find(x => x.id === systemId), lo = String(file).toLowerCase(), g = s && (s.games || []).find(x => String(x.file || '').toLowerCase() === lo); if (g && g.title) return String(g.title); } catch {}
   const f = String(file || ''), b = path.basename(f); return /^(main|.+\.rpx)$/i.test(b) ? path.basename(path.dirname(path.dirname(f))) : /^(eboot\.bin|default\.xex)$/i.test(b) ? path.basename(path.dirname(f)) : path.basename(b, path.extname(b)); } // (a Wii U code\x.rpx, a Switch 2 exefs\main: the game's folder)

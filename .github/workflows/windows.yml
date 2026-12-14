@@ -39,7 +39,7 @@ jobs:
       - name: Branding and release regression tests
         run: node scripts/tome-regression-test.js
       - name: Application behavior regression tests
-        run: node --test tests/update-channel.test.js tests/emudownload.test.js tests/session.test.js tests/library.test.js tests/controller-profile.test.js
+        run: node --test tests/update-channel.test.js tests/emudownload.test.js tests/session.test.js tests/library.test.js tests/controller-profile.test.js tests/addons.test.js tests/setup-update.test.js
       - name: Compile native external game test fixture
         shell: pwsh
         run: |
@@ -98,6 +98,12 @@ jobs:
           $p = Start-Process -FilePath $setup -ArgumentList '/S',"/D=$dir" -PassThru -Wait
           if ($p.ExitCode -ne 0 -or (Get-Content (Join-Path $dir 'data/preserve-test.txt') -Raw).Trim() -ne 'keep this' -or (Get-Content (Join-Path $dir 'reports/preserve-test.txt') -Raw).Trim() -ne 'keep report') { throw 'Reinstall failed to preserve user files' }
           if ((Get-FileHash (Join-Path $dir 'Tome.exe')).Hash -ne (Get-FileHash dist/Tome.exe).Hash) { throw 'Installed application differs from built executable' }
+      - name: Test actual NSIS update staging, rollback and preservation
+        shell: pwsh
+        run: |
+          $env:TOME_TEST_SETUP = (Resolve-Path dist/Tome-Setup.exe).Path
+          node --test tests/setup-update.test.js
+          if ($LASTEXITCODE -ne 0) { throw 'NSIS update tests failed' }
       - name: Test installed executable, fresh setup and external game session
         shell: pwsh
         run: |
@@ -155,7 +161,7 @@ jobs:
           [[ "$version" =~ ^(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)(-(alpha|beta|rc)[.][1-9][0-9]*)?$ ]]
           # Numeric-version previews 1.1.1 and 1.1.2 are not stable releases.
           # Other bare 1.x versions require separate stable-release approval.
-          if [[ "$version" != "1.1.1" && "$version" != "1.1.2" && ! "$version" =~ ^0[.] && ! "$version" =~ -(alpha|beta|rc)[.][1-9][0-9]*$ ]]; then
+          if [[ "$version" != "1.1.1" && "$version" != "1.1.2" && "$version" != "1.1.3" && ! "$version" =~ ^0[.] && ! "$version" =~ -(alpha|beta|rc)[.][1-9][0-9]*$ ]]; then
             echo "No preview publication for a final-version tag."
             exit 0
           fi

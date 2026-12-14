@@ -27,7 +27,7 @@ const STYLE={
   home:{id:"home",rc:0.04,re:0.22,hue:268,ratio:.71,depth:.09,edge:.025,caseColor:"#1b1d27",caseSide:"#101218",spineInk:"#e8e8f0",band:{bg:"#1b1d27",fg:"#c9cfe0",label:"HOME"},spineBand:{bg:"#2a2d3a",fg:"#c9cfe0",label:"HOME"},tint:["#3b2f6e","#0a0b16"],glow:"#c9b8ff"},
   media:{id:"media",rc:0.03,re:0.18,hue:285,ratio:.71,depth:.06,edge:.02,caseColor:"#1a1c24",caseSide:"#0e0f14",spineInk:"#e8e8f0",band:{bg:"#1a1c24",fg:"#9aa3b8",label:"APP"},spineBand:{bg:"#2a2d38",fg:"#c8cede",label:"APP"},tint:["#2a3550","#0a0d16"],glow:"#b9a6ff"}
 };
-const WORDMARKS={home:["Home","Continue & favorites"],gc:["GameCube","Home console"],wii:["Wii","Motion console"],wiiu:["Wii U","Home console"],sw:["Switch","Hybrid console"],sw2:["Switch 2","Hybrid console"],psp:["PSP","Handheld"],ps3:["PS3","Home console"],ps4:["PS4","Home console"],ps5:["PS5","Home console"],x360:["Xbox 360","Home console"],n3ds:["3DS","Handheld"],ps2:["PS2","Home console"],pc:["PC","Steam, Epic & more"],custom:["Custom","PC ports & recomps"],media:["Media","Streaming"]};
+const WORDMARKS={home:["Home","All games"],gc:["GameCube","Home console"],wii:["Wii","Motion console"],wiiu:["Wii U","Home console"],sw:["Switch","Hybrid console"],sw2:["Switch 2","Hybrid console"],psp:["PSP","Handheld"],ps3:["PS3","Home console"],ps4:["PS4","Home console"],ps5:["PS5","Home console"],x360:["Xbox 360","Home console"],n3ds:["3DS","Handheld"],ps2:["PS2","Home console"],pc:["PC","Steam, Epic & more"],custom:["Custom","PC ports & recomps"],media:["Media","Streaming"]};
 if(window.BS_SYSTEMS_EXTRA){Object.assign(STYLE,BS_SYSTEMS_EXTRA.style||{});Object.assign(WORDMARKS,BS_SYSTEMS_EXTRA.wordmarks||{})} // extra shelves (renderer/systems-extra.js)
 // (beta.14) what a case is made of: systems-extra.js names it (box, jewel, long); the rest are moulded keep cases
 const packOf=s=>s.pack||(s.rc<=.012?(s.depth<.1?"jewel":"box"):"keep");
@@ -224,17 +224,20 @@ function setVol(v,announce){v=Math.max(0,Math.min(1,Math.round(v*20)/20));if(!cf
   if(window.Sound)Sound.set({volume:v,enabled:soundOn});paintVol();if(announce){const el=$("vol");el.classList.add("show");clearTimeout(volShowT);volShowT=setTimeout(()=>el.classList.remove("show"),1400)}
   clearTimeout(volSaveT);volSaveT=setTimeout(()=>{volSaveT=0;api.saveConfig(cfgInfo.config).catch(()=>{})},500)}
 function paintVol(){musTvVol();const v=curVol(),r=$("volRange");r.value=String(v);r.style.setProperty("--p",(v*100)+"%");const el=$("vol");el.classList.toggle("muted",v===0);el.classList.toggle("low",v>0&&v<.45);el.title=`Volume ${Math.round(v*100)}%`}
+$("homePrev").onclick=()=>homePage(-1);$("homeNext").onclick=()=>homePage(1);
+$("homePreviewPlay").onclick=()=>play();$("homePreviewDetails").onclick=()=>openDetails();$("homePreviewSetup").onclick=()=>Setup.open();
 $("volRange").addEventListener("input",e=>setVol(+e.target.value));
 $("volRange").addEventListener("change",()=>play_("tick",{dir:1}));
 $("volBtn").addEventListener("click",()=>{const v=curVol();setVol(v>0?0:(volPrev||.7));if(curVol()>0)play_("tick",{dir:1})});
 
 function buildHome(){
   const favs=favSet(),seen=new Set(),items=[];
-  const all=[];allShelves.forEach((sh,i)=>{if(sh.kind==="home")return;(sh._base||sh.items).forEach(g=>{if(isGame(g)){g._shelf=i;all.push(g)}})});
+  const all=[],known=new Set();allShelves.forEach((sh,i)=>{if(sh.kind==="home")return;(sh._base||sh.items).forEach(g=>{if(isGame(g)&&!known.has(g.id)){known.add(g.id);g._shelf=i;all.push(g)}})});
   // (Android 0.3.2: Home shows the most played games, then the favourites; Windows keeps the most recent first)
   const hv=g=>HIST[g.id]||{},rank=ON_ANDROID?(a,b)=>(hv(b).ms||0)-(hv(a).ms||0)||(hv(b).count||0)-(hv(a).count||0)||(hv(b).last||0)-(hv(a).last||0):(a,b)=>HIST[b.id].last-HIST[a.id].last;
   all.filter(g=>HIST[g.id]&&HIST[g.id].count).sort(rank).slice(0,12).forEach(g=>{seen.add(g.id);items.push(g)});
-  all.filter(g=>favs.has(g.id)&&!seen.has(g.id)).sort((a,b)=>a.title.localeCompare(b.title)).forEach(g=>items.push(g));
+  all.filter(g=>favs.has(g.id)&&!seen.has(g.id)).sort((a,b)=>a.title.localeCompare(b.title)).forEach(g=>{seen.add(g.id);items.push(g)});
+  if(!ANDROID)all.slice().sort((a,b)=>a.title.localeCompare(b.title,undefined,{numeric:true,sensitivity:"base"})).forEach(g=>{if(!seen.has(g.id)){seen.add(g.id);items.push(g)}});
   HOME.items=items;HOME.games=items;
   // (beta.7) your collections (Details → Collections; cfg.ui.collections [{id,name,ids}]): shelves of your own right after
   // Home, mixing consoles the way Home does (each case keeps its own console's look); the games in the order added
@@ -253,7 +256,7 @@ function buildHome(){
   // Android: a console set up without any games yet (RetroArch alone can enable a dozen) gets no tab of its own; if that
   // would leave nothing at all, they stay so the shelf can still say what to do next
   if(ON_ANDROID){const full=list.filter(hasGames);if(full.length)list=full}
-  shelves=items.length?[HOME,...autos,...cols,...list]:[...autos,...cols,...list];
+  shelves=items.length||!ANDROID?[HOME,...autos,...cols,...list]:[...autos,...cols,...list];
   if(typeof kidShelves==="function")shelves=kidShelves(shelves);
   const i=shelves.indexOf(keep);sysIdx=i>=0?i:Math.min(sysIdx,Math.max(0,shelves.length-1));
 }
@@ -409,6 +412,38 @@ function applyCase(){const s=st(),a=app.style;a.setProperty("--case",s.caseColor
 // light record per game and mount() builds a case's elements when it comes within WIN of the selection; cases that
 // drift past WIN+4 are taken down again, so a 500-game shelf costs the same as a 30-game one.
 const WIN=()=>(fxOn?13:9)+2;
+const HOME_COLS=5,HOME_PAGE=15;
+function homeBrowse(){return !ANDROID&&cur()===HOME&&mode==="browse"}
+function homeGrid(){
+  const host=$("homeLibrary");if(!host)return;
+  const on=homeBrowse();app.classList.toggle("home-library",on);host.hidden=!on;if(!on)return;
+  const g=curGame(),items=HOME.items,page=Math.floor(sel/HOME_PAGE),start=page*HOME_PAGE,grid=$("homeGrid");
+  const sig=items.slice(start,start+HOME_PAGE).map(g=>g.id+":"+g.title+":"+String(g.art&&g.art.front||"")).join("\u0001");
+  if(grid.dataset.key!==sig||grid.dataset.page!==String(page)){
+    grid.dataset.key=sig;grid.dataset.page=String(page);grid.replaceChildren();
+    items.slice(start,start+HOME_PAGE).forEach((game,j)=>{
+      const b=document.createElement("button");b.type="button";b.className="home-cover";b.dataset.index=String(start+j);b.setAttribute("aria-label",game.title);
+      const im=document.createElement("img");im.alt="";im.loading="lazy";im.decoding="async";im.src=thumb(frontUrl(game),320);
+      const title=document.createElement("span");title.textContent=game.title;
+      const sub=document.createElement("small");sub.textContent=(shelfFor(game)||{}).name||"";
+      b.append(im,title,sub);b.onclick=()=>{if(!homeBrowse()||sysBusy())return;setInput("pointer");if(sel===start+j)openDetails();else go(start+j)};grid.append(b);
+    });
+  }
+  [...grid.children].forEach(b=>{const selected=+b.dataset.index===sel;b.classList.toggle("selected",selected);b.setAttribute("aria-current",selected?"true":"false")});
+  $("homeTotal").textContent=items.length+" games · "+(items.length?start+1:0)+"–"+Math.min(start+HOME_PAGE,items.length);
+  $("homePrev").disabled=start===0;$("homeNext").disabled=start+HOME_PAGE>=items.length;
+  const previewKey=g?String(g.id)+":"+String(g.title)+":"+String(g.art&&g.art.front||"")+":"+String(g.info&&g.info.overview||""):"empty";
+  if(host.dataset.previewKey===previewKey)return;host.dataset.previewKey=previewKey;
+  $("homePreviewTitle").textContent=g?g.title:"Your collection starts here";
+  $("homePreviewConsole").textContent=g?(shelfFor(g)||{}).name||"":"Add games through Setup";
+  $("homePreviewDesc").textContent=g?(descFor(g)||"No description available yet."):"Your games appear together here. Add a game folder to get started.";
+  const art=g&&g.info&&g.info.shots&&g.info.shots[0]||g&&g.art&&(g.art.hero||g.art.front)||g&&frontUrl(g)||"";
+  const im=$("homePreviewArt");if(art){const src=thumb(art,640);if(im.getAttribute("src")!==src)im.src=src;im.hidden=false}else{im.removeAttribute("src");im.hidden=true}
+  $("homePreviewPlay").hidden=!g;$("homePreviewDetails").hidden=!g;$("homePreviewSetup").hidden=!!g;
+}
+function homeVertical(d){if(homeBrowse()){if(HOME.items.length)go(sel+d*HOME_COLS);return true}return false}
+function homePage(d){if(homeBrowse()&&HOME.items.length)go(sel+d*HOME_PAGE)}
+
 function build(){
   track.innerHTML="";slots=[];coverQ=[];
   shelves.forEach(sh=>sh.items.forEach(g=>{if(g.kind==="random"&&(g.revealed||g.pick)){g.revealed=false;g.pick=null;clearTimeout(g.revealT)}}));
@@ -671,7 +706,6 @@ const shelfPos=()=>sel/Math.max(1,slots.length-1); // 0 at the first case, 1 at 
    ambient layer (#themeFx, styled per theme in CSS: aurora ribbons, synthwave grid, gallery spotlight). sh = the
    system's hue walked a little along the shelf, p = position along the shelf 0..1. */
 const THEMES={
-  tome:{name:"Tome",halo:()=>136,tint:()=>"radial-gradient(ellipse 80% 65% at 20% 10%,#405948,transparent 75%),radial-gradient(ellipse 75% 45% at 78% 80%,#293c32,transparent 75%),linear-gradient(155deg,#263b32,#101813)"},
   spectrum:{name:"Spectrum",halo:sh=>sh,
     tint:(sh,g)=>`radial-gradient(ellipse 75% 65% at 28% 22%,${hsl(sh,72,46,.62)},transparent 70%),radial-gradient(ellipse 60% 60% at 82% 72%,${hsl(sh+10,70,34,.5)},transparent 70%),radial-gradient(ellipse 40% 40% at 55% 55%,${hsl(g.hue,60,42,.14)},transparent 70%),linear-gradient(160deg,${hsl(sh,55,22)},${hsl(sh+4,50,7)})`},
   // Spectrum Classic: the original Spectrum, just the colour wash with no moving layer
@@ -694,7 +728,7 @@ const THEMES={
     tint:sh=>`radial-gradient(ellipse 55% 30% at 50% 60%,${hsl(sh,60,50,.16)},transparent 72%),linear-gradient(180deg,rgba(0,0,0,.42),rgba(0,0,0,.12) 34%,rgba(0,0,0,.18) 58%,rgba(0,0,0,.62))`}
 };
 // older themes from before 1.28 map onto the current five
-const THEME_ALIAS={sunset:"spectrum",gallery:"midnight",synthwave:"arcade"};
+const THEME_ALIAS={tome:"midnight",sunset:"spectrum",gallery:"midnight",synthwave:"arcade"};
 Object.assign(THEME_ALIAS,window.BS_THEME_RETIRED||{}); /* (beta.14) themes taken out (themes-extra.js): Pocket → Forest, Walnut → Midnight */
 // ten more themes (themes-extra.js: console-inspired, moody, animated retro), on Android since 0.3.5 and Windows since 1.75
 const XTHEMES=Array.isArray(window.BS_EXTRA_THEMES)?BS_EXTRA_THEMES.filter(t=>t&&t.id&&!THEMES[t.id]&&typeof t.tint==="function"):[];
@@ -712,10 +746,10 @@ function fxHold(){if(!fxOn&&!fxHold.on)return; /* (Handheld / Low: nothing moves
   if(!fxHold.on){fxHold.on=true;f.classList.add("hold");if(t.custom){$("bgA").classList.add("hold");$("bgB").classList.add("hold");customVideoRun()}}
   clearTimeout(fxHold.t);fxHold.t=setTimeout(()=>{fxHold.on=false;f.classList.remove("hold");$("bgA").classList.remove("hold");$("bgB").classList.remove("hold");customVideoRun()},1500)}
 const songHue=sh=>{try{const s=window.Sound&&Sound.theme==="melody"&&Sound.song();return s?s.hue:sh}catch{return sh}};
-const themeOf=()=>THEMES[themeId()]||THEMES.tome;let themeOverride=null;
+const themeOf=()=>THEMES[themeId()]||THEMES.midnight;let themeOverride=null;
 /* (beta.14) a custom theme made for the evenings (Make a theme → When: Evenings) shows from 19:00 to 6:00; in the day the
    theme you had before it (ui.themeDay), or Spectrum. A preview (themeOverride) always shows the theme itself */
-const themeId=()=>{const t=themeOverride||(cfgInfo&&cfgInfo.config.ui.theme)||"tome";if(!THEMES[t])return THEME_ALIAS[t]||"tome";
+const themeId=()=>{const t=themeOverride||(cfgInfo&&cfgInfo.config.ui.theme)||"midnight";if(!THEMES[t])return THEME_ALIAS[t]||"midnight";
   const c=!themeOverride&&THEMES[t].custom;if(c&&c.when==="evening"&&!eveningNow()){const d=cfgInfo&&cfgInfo.config.ui.themeDay;return d&&THEMES[d]&&!(THEMES[d].custom&&THEMES[d].custom.when==="evening")?d:"spectrum"}return t};
 function eveningNow(){const n=performance.now();if(!(n-(eveningNow.at||0)<60e3)||eveningNow.v==null){eveningNow.at=n;const h=new Date().getHours();eveningNow.v=h>=19||h<6}return eveningNow.v}
 // the body's theme classes: theme-<id>, plus (custom themes) theme-custom, custom-blur and the floor glow
@@ -793,7 +827,6 @@ function updateBg(){
       // fade in only once the picture is decoded, or the layer shows whatever it held two moves ago
       const show=()=>{if(curGame()===g){a.classList.add("on");bgOff(b)}};(im.decode?im.decode():Promise.resolve()).then(show,show);return}
     a.classList.remove("poster");
-    if(themeId()==="tome"){const im=a.querySelector("img");im.removeAttribute("src");a.classList.add("on");bgOff(b);return}
     // (Android: a game with no cover picture blurs the made-up cover from the worker's copy, never a fresh synchronous encode)
     const src=(g.art&&g.art.hero)||(ANDROID&&!(g.art&&g.art.front)?Covers.frontAsync(stOf(g),g):frontUrl(g));
     const blur=u=>tinyBlur(u,d=>{if(curGame()!==g)return;const im=a.querySelector("img");im.src=d||"";a.classList.add("on");bgOff(b)});
@@ -1098,6 +1131,7 @@ function fillDetails(){
   {const b=$("dAddTo");if(b)b.hidden=!addCan(g);if(b&&!b.hidden){const c=$("dCols");if(c)c.hidden=true}} /* (beta.14) Add to… (Windows / Linux, not in Kid mode); it covers My shelves, so the older My shelves button steps aside */
   {const b=$("dChooseManual");if(b){b.hidden=!(g.kind==="rom"&&api.manualStudio&&g.file);b.textContent=hasManual(g)?"Choose manual…":"Find a manual…";b.title=!hasManual(g)&&g.manualMiss?`Tome looked online on ${new Date(g.manualMiss).toLocaleDateString()} and found no manual for this game. Search or add one here.`:""}}
   {const b=$("dGameEmu");if(b){const own=g.kind==="rom"?gameEmu(g):"";b.hidden=!(g.kind==="rom"&&api.gameEmulator);b.textContent=own?(emuLabel(own).length>16?emuLabel(own).slice(0,15)+"…":emuLabel(own)):"Emulator";b.title=own?`Runs in ${own} (just this game). Press to change.`:`Runs in the shelf's ${s.emulatorName||"emulator"}. Press to pick a different build for just this game.`;b.classList.toggle("own",!!own)}}
+  {const b=$("dAddons");if(b)b.hidden=!(g.kind==="rom"&&api.gameAddons&&!kidBlock())}
   if(DV2)dvFill(g); // (beta.12) the sections only the Windows Details has: Your play, Status, Favourite, Your copy, the placard
   renderHints(); // Y's prompt follows this game's trailer / achievements row (updateInfo drew the bar before this fill)
   pvSchedule(); // (beta.7) its video preview, after a rest
@@ -1598,7 +1632,7 @@ function play(){
   const raw=rawItem();if(!raw||sysBusy()||(mode!=="browse"&&mode!=="details"))return;closeDetails(true);
   if(raw.kind==="setup"){const s=shelfFor(raw)||cur();play_("panel");Setup.open({page:raw.addGames?"addgames":s?s.id:"consoles"});return}
   if(raw.kind==="random"){if(raw.pick)playPick(raw);else shuffle();return}
-  if(cur()===HOME){playPick({pick:{shelf:shelves.indexOf(shelfFor(raw)),game:raw}});return}
+  if(cur()===HOME&&ANDROID){playPick({pick:{shelf:shelves.indexOf(shelfFor(raw)),game:raw}});return}
   const g=raw;
   const s=cur().col||shelfFor(g)!==cur()?(g._sh||shelfFor(g)):cur(); // (beta.10) on a collection shelf: the game's own console (build picker, boot video and slide, its name). (beta.14) A game added to another shelf (+ Add to…) too
   // Switch 2: which build first (before the boot slide starts); Back on the list leaves you on the shelf
@@ -2625,7 +2659,7 @@ function renderCustomize(){
    over them: A keeps one, B puts back what you had. Restart PC and Shut down are held to confirm. */
 const qm={open:false,r:1,sub:null,sr:0,sc:0,ac:0,rows:[],pv:null,outs:null};
 const ARTC={el:null,on:false,paused:false,stopping:false,done:0,total:0,t:0}; // (beta.10) the background box art run (artCardOn, under misc)
-const QM_THEMES=[["tome","Tome"],["spectrum","Spectrum"],["classic","Classic"],["keys","Keys"],["arcade","Arcade"],["aurora","Aurora"],["midnight","Midnight"],["artwork","Artwork"],["blur","Blur"]];
+const QM_THEMES=[["spectrum","Spectrum"],["classic","Classic"],["keys","Keys"],["arcade","Arcade"],["aurora","Aurora"],["midnight","Midnight"],["artwork","Artwork"],["blur","Blur"]];
 QM_THEMES.push(...XTHEMES.map(t=>[t.id,t.name])); // (the extra themes, after the original six)
 const QM_SOUNDS=[["aero","Aero"],["melody","Melody"],["musicbox","Music box"],["disc","Disc-era"],["handheld","Handheld"],["living","Living room"],["off","Off"]]; // (beta.11) Off: people didn't find the switch in Settings
 // (beta.14) your custom sounds (Settings → Sound → Custom sounds) join the list, before Off
@@ -3914,11 +3948,12 @@ function updateSkipText(){const el=document.querySelector(".b-skip");if(el)el.te
 // controller prompts whenever a controller is connected, unless you're actually typing on the keyboard
 let kbdEver=false;
 const showPad=()=>inputMode==="pad"||(!!padSeen&&(inputMode!=="kbd"||!kbdEver));
-function renderHints(){pvGuard();bsCtxSoon();
+function renderHints(){pvGuard();bsCtxSoon();homeGrid();
   try{paintMenuGlyph();if(NOTE.el)noteKeys();if(qm.open)qsHints();if(mode==="achv")achHints();if(mode==="customize")custSwitchText();if(mode==="shot")svPaint()}catch{} // the quick menu's own hint bar follows a switch between pad and keyboard too
   const usePad=showPad();const g=curGame();if(DV2&&mode==="details")dvCapGlyph(usePad);
-  const es=!g&&!!emptyShelf();const sig=usePad+"|"+glyphStyle()+"|"+(g&&g.kind)+"|"+!!(g&&g.pick)+"|"+es+"|"+(mode==="details")+"|"+(mode==="details"?detailsYLab().join():"");if(sig===renderHints.sig&&$("hints").childElementCount)return;renderHints.sig=sig; // only rebuilt when something it shows changed
+  const es=!g&&!!emptyShelf();const sig=homeBrowse()+"|"+usePad+"|"+glyphStyle()+"|"+(g&&g.kind)+"|"+!!(g&&g.pick)+"|"+es+"|"+(mode==="details")+"|"+(mode==="details"?detailsYLab().join():"");if(sig===renderHints.sig&&$("hints").childElementCount)return;renderHints.sig=sig; // only rebuilt when something it shows changed
   const h=$("hints");h.innerHTML="";
+  if(homeBrowse()){const text=document.createElement("span");text.className="home-hint";text.textContent=usePad?"D-pad: browse · A: Play · X: Details · LT / RT: consoles · Menu: options":"Arrows: browse · Enter: Play · I: Details · Q / E: page · click tabs to switch consoles";h.append(text);return}
   (usePad?PAD_HINTS:HINTS).forEach(hn=>{if(hn.when&&!hn.when(rawItem()))return;const b=document.createElement("button");b.type="button";b.className="hint"+(/Letter|Shuffle/.test(hn.label)||hn.lo?" hint-lo":"");
     const keys=(usePad?hn.pad.map(glyph):hn.kbd.map(k=>`<span class="g">${k}</span>`)).join("");
     const label=hn.label==="Play"&&(es||(g&&g.kind==="setup"))?"Set up":hn.label==="Play"&&g&&(g.kind==="app"||g.kind==="emulator")?"Open":hn.label==="Play"&&g&&g.kind==="random"?(g.pick?"Play":"Pick a game"):hn.label;
@@ -4053,9 +4088,9 @@ addEventListener("keydown",e=>{
   // Scroll speed "relaxed": held arrow keys repeat no faster than this (the keyboard's own repeat rate sets the rest)
   if((k==="ArrowRight"||k==="ArrowLeft")&&e.repeat&&scrollCfg.kbd){const now=performance.now();if(now-kbdMoveAt<scrollCfg.kbd){e.preventDefault();return}kbdMoveAt=now}
   if(k==="ArrowRight")move(1);else if(k==="ArrowLeft")move(-1);
-  else if(k==="ArrowUp"){if(!e.repeat)sysStep(-1)}else if(k==="ArrowDown"){if(!e.repeat)sysStep(1)}
+  else if(k==="ArrowUp"){if(!homeVertical(-1)&&!e.repeat)sysStep(-1)}else if(k==="ArrowDown"){if(!homeVertical(1)&&!e.repeat)sysStep(1)}
   else if(mode==="details"&&(k==="q"||k==="Q"||k==="e"||k==="E")){if(!e.repeat){dMenuClose(true);dTab(k==="q"||k==="Q"?-1:1)}} // (beta.7) Q / E: Details' tabs
-  else if(k==="q"||k==="Q"||k==="PageUp")skip(-1);else if(k==="e"||k==="E"||k==="PageDown")skip(1);
+  else if(k==="q"||k==="Q"||k==="PageUp"){if(homeBrowse())homePage(-1);else skip(-1)}else if(k==="e"||k==="E"||k==="PageDown"){if(homeBrowse())homePage(1);else skip(1)}
   else if(k==="z"||k==="Z")letter(-1);else if(k==="c"||k==="C")letter(1);
   else if(k==="f"||k==="F"){if(!e.repeat)flip()}
   else if(k==="i"||k==="I"){if(!e.repeat)(mode==="details"?closeDetails():openDetails())}
@@ -4439,7 +4474,7 @@ function pollBody(t){
         {const ry=ax[3]||0;if(Math.abs(ry)>.22){setInput("pad");panel.scrollTop+=ry*Math.abs(ry)*26*padF}}if(mode==="customize"){edge(gp,4,()=>custStep(-1));edge(gp,5,()=>custStep(1))}}
       else{
       if(h){setInput("pad");if(h!==held.dir){held={dir:h,t0:t,tl:t};move(h)}else{const f=scrollCfg.f,since=t-held.t0,gap=(since>1400*f?45:since>700*f?75:110)*f;if(since>320*f&&t-held.tl>gap){held.tl=t;move(h)}}}else held.dir=0; // Settings → Controller → Scroll speed
-      if(v&&!prevBtn.v){setInput("pad");sysStep(v)}
+      if(v&&!prevBtn.v){setInput("pad");if(!homeVertical(v))sysStep(v)}
       }
       prevBtn.v=!!v;prevBtn.h=!!h;
       edge(gp,0,()=>{if(!(panel&&padActivate(panel)))primary()});edge(gp,1,()=>back());edge(gp,2,()=>{if(undoHide&&(mode==="browse"||mode==="details")){undoHide();return}mode==="details"?closeDetails():openDetails()}); // X right after hiding a game: Undo
@@ -4873,10 +4908,13 @@ function hideGame(g){if(!g||!isGame(g)||kidBlock())return;const id=String(g.id),
     clearTimeout(toastT);toastT=setTimeout(()=>{if(undoHide===fn)toastEnd()},6000)})}
 // a game's own emulator build (Details → Emulator): chosen in main (a native picker, like Settings' paths), stored in
 // cfg.games by game id; launching uses it instead of the shelf's emulator
+const gameAddons=g=>g&&cfgInfo&&cfgInfo.config.games&&cfgInfo.config.games[g.id]||{};
+async function chooseAddons(g){if(!g||g.kind!=="rom"||!api.gameAddons||kidBlock())return;try{const r=await api.gameAddons(g.id);if(r&&r.games&&cfgInfo)cfgInfo.config.games=r.games;if(r&&r.ok&&!r.native){toast("Add-on links saved");if(mode==="details"&&curGame()===g)fillDetails()}}catch(e){toast(String(e&&e.message||e))}}
 const gameEmu=g=>{const o=g&&cfgInfo&&cfgInfo.config.games&&cfgInfo.config.games[g.id];return o&&o.emulator||""};
 const emuLabel=p=>{const parts=String(p).split(/[\\/]/).filter(Boolean);return parts.length>1?parts[parts.length-2]:String(parts[0]||p).replace(/\s*\([A-Za-z0-9_]+(\.[A-Za-z0-9_]+)+\)\s*$/,"")||p}; /* (beta.12, Android: "Dolphin (org.app.name)" reads "Dolphin") */
 async function chooseGameEmu(g){if(!g||g.kind!=="rom"||!api.gameEmulator)return;try{const r=await api.gameEmulator(g.id);if(r&&r.games&&cfgInfo)cfgInfo.config.games=r.games;if(r&&r.ok){play_("toast");const own=gameEmu(g);toast(own?`${g.title} now runs in ${emuLabel(own)}`:`${g.title} runs in the shelf's emulator again`)}if(mode==="details"&&curGame()===g)fillDetails()}catch(e){toast(String(e&&e.message||e))}}
 (function(){const c=$("dActEnd");if(!c||$("dGameEmu"))return;const b=document.createElement("button");b.className="btn";b.type="button";b.id="dGameEmu";b.textContent="Emulator";b.title="Run this game in a different emulator build than the rest of its shelf";b.addEventListener("click",()=>chooseGameEmu(curGame()));c.before(b)})();
+(function(){const c=$("dActEnd");if(!c||$("dAddons"))return;const b=document.createElement("button");b.className="btn";b.type="button";b.id="dAddons";b.textContent="Add-ons & DLC";b.addEventListener("click",()=>chooseAddons(curGame()));c.before(b)})();
 // the Details panel's "Box art" button (1.67): opens Settings → Art & manuals straight at this game's mix (front, back,
 // spine and disc looks, Pick exact for any part); B there goes up to the console's games, then the Art page
 (function(){const c=$("dActEnd");if(!c||$("dBoxArt"))return;const b=document.createElement("button");b.className="btn";b.type="button";b.id="dBoxArt";b.textContent="Box art";b.title="Choose this game's box art: front, back, spine and disc";
@@ -4940,7 +4978,7 @@ function dvBuild(){
   const fav=dvMk("button","btn d-ico dv-round dv-fav",DV_ICO.heart);fav.type="button";fav.id="dFav";fav.setAttribute("aria-pressed","false");
   fav.addEventListener("click",()=>{Promise.resolve(toggleFav()).then(dvFavPaint,dvFavPaint)});
   const mb=$("dMoreBtn");mb.classList.add("dv-round");mb.setAttribute("aria-label","More");mb.title="More: the manual, the case, the emulator, box art, rename, My shelves, hide";mb.before(fav);
-  {const ae=$("dActEnd");if(ae)["dManual","dInspect","dGameEmu","dBoxArt","dBoxArtPc","dRename","dAddTo","dCols","dHide","dChooseManual","dEmu","dTrailerPick"].forEach(id=>{const b=$(id);if(b)ae.before(b)})}
+  {const ae=$("dActEnd");if(ae)["dManual","dInspect","dGameEmu","dAddons","dBoxArt","dBoxArtPc","dRename","dAddTo","dCols","dHide","dChooseManual","dEmu","dTrailerPick"].forEach(id=>{const b=$(id);if(b)ae.before(b)})}
   hero.append(acts,menu);
   const tr=$("dTrailer");tr.innerHTML='<span class="dv-vfull"><span class="dv-trg" id="dvTrG"></span><span id="dvTrL">Pause</span><span class="dv-tr2" id="dvTr2"></span></span>'; /* (beta.14: dvTr2, the volume and full-screen keys beside it) */tr.setAttribute("aria-label","Pause the trailer");tr.title="Pause (Y: full screen)"; /* (beta.12: A pauses / plays it here; Y is full screen) */
   const vid=dvMk("div","dv-vid");vid.id="dvVid";const none=dvMk("span","dv-none");none.id="dvNone";vid.append($("dMedia"),none,tr,dvSndBuild());boxSync(); /* (beta.12: the speaker and volume bar; the box's sound follows its picture) */
@@ -4980,6 +5018,7 @@ function dvBuild(){
     if(btn){const b=dvMk("button","dv-mini");b.type="button";b.id="dvC-"+k;b.textContent=btn;b.addEventListener("click",act);r.lastChild.append(b)}rows.append(r);dv.crow[k]=r};
   row("file","File");row("size","Size");row("ver","Version");
   row("emu","Emulator","Change",()=>dvPress("dGameEmu"));
+  row("addons","Add-ons & DLC","Manage",()=>dvPress("dAddons"));
   row("setup","Set up for me","Set up",()=>{const g=curGame(),s=g&&shelfFor(g);if(!s||!window.Setup||mode!=="details")return;closeDetails(true);play_("panel");Setup.open({page:s.id})});
   row("man","Manual","Open",()=>dvPress(hasManual(curGame())?"dManual":"dChooseManual"));
   row("art","Box art","Change",()=>dvPress("dBoxArt"));
@@ -5055,6 +5094,7 @@ function dvCopy(g){const R=dv.crow,a=g.art||{},s=shelfFor(g)||{},man=Array.isArr
   set("size",[fmtSize(g.sizeBytes),g.discs&&g.discs.length>1?g.discs.length+" discs":""].filter(Boolean).join(" · "));
   const rev=(fn.match(/\((Rev[ ._-]?[\w.]+|v\d[\w.]*)\)/i)||[])[1]||"";set("ver",[g.region,rev.replace(/^rev[ ._-]?/i,"Rev ")].filter(Boolean).join(" · "));
   const own=gameEmu(g),ge=$("dGameEmu");set("emu",own?emuLabel(own):`${s.emulatorName||"Emulator"}, the shelf's`);btn("emu",!!ge&&!ge.hidden);
+  {const b=$("dAddons"),ad=gameAddons(g);set("addons",b&&!b.hidden?[ad.addonsFolder?"Folder linked":"No folder linked",ad.updateFolder?"Extracted update linked":""].filter(Boolean).join(" · "):"");btn("addons",!!b&&!b.hidden)}
   const cm=$("dChooseManual");set("man",man.length?`${man.length} pages`:g.manualMiss?"None found online":"Not found yet",man.length>0);btn("man",man.length>0||(!!cm&&!cm.hidden),man.length?"Open":"Find");
   const parts=[a.front&&"front",a.back&&"back",a.spine&&"spine",a.disc&&lcWord(s.id?mediaWord(s.id):"Disc")].filter(Boolean),w=parts.length>1?parts.slice(0,-1).join(", ")+" and "+parts[parts.length-1]:parts[0]||"";
   set("art",w?w[0].toUpperCase()+w.slice(1):"No scan yet",parts.length===4);const ba=$("dBoxArt");btn("art",!!ba&&!ba.hidden);

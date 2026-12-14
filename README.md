@@ -6,7 +6,7 @@
 
 Rediscover the feeling of owning a physical game collection.
 
-[![Version](https://img.shields.io/badge/Version-v1.1.2-819477?style=flat-square)](https://github.com/ahmedagain/Tome)
+[![Version](https://img.shields.io/badge/Version-v1.1.3-819477?style=flat-square)](https://github.com/ahmedagain/Tome)
 [![License](https://img.shields.io/badge/License-GPL--3.0--only-blue?style=flat-square)](LICENSE)
 ![Platform](https://img.shields.io/badge/Platform-Windows-0078D4?style=flat-square)
 
@@ -209,7 +209,7 @@ To build a portable Windows executable:
 
     npm run dist
 
-The Windows build produces `dist/Tome.exe`. With NSIS available on PATH, `npm run dist:setup` also builds `dist/Tome-Setup.exe`. Tome v1.1.2 is an unsigned Windows preview build; back up your data before upgrading. The built-in update installer remains disabled; releases can be downloaded manually.
+The Windows build produces `dist/Tome.exe`. With NSIS available on PATH, `npm run dist:setup` also builds `dist/Tome-Setup.exe`. Tome v1.1.3 is an unsigned Windows preview build; back up your data before upgrading. The built-in update installer remains disabled; releases can be downloaded manually.
 
 For detailed configuration, controls, privacy information
 and inherited functionality, see the
@@ -336,3 +336,10 @@ Windows releases use the NSIS `Tome-Setup.exe` alone as their manually uploaded 
 
 ### Controller repair
 In a game, open Tome → Game settings → Controller mapping. The menu detects actual XInput slots. For Dolphin Wii/GameCube, choose a connected XInput slot and remap the four face buttons (plus Wii Remote type); hold Apply mapping and quit game, then relaunch. Save first. Existing settings are backed up. A fresh unconfigured Dolphin controller is initialized automatically only if exactly one XInput slot is available. For native PlayStation/Nintendo HID devices and other emulators, hold Quit game and open emulator settings, then use that emulator's native controller configuration. Tome does not install virtual drivers or invent universal mappings. No physical controller or game test has been performed for this patch yet.
+
+### Home, add-ons and updates
+Home now shows the entire visible collection in a paged grid, with a selected-game preview. Console tabs keep their 3D shelves. The old Tome theme is retired in favor of Midnight; other saved themes stay selected. Glass surfaces and light blue-green accents add a subtle Aero influence.
+
+Details → Your copy → Add-ons & DLC links an existing per-game folder, lists candidate packages, opens that folder, and offers the native emulator installation workflow. Linking alone does not install packages. An explicitly selected complete extracted Switch 2 update can be used at launch if its program ID matches. No universal automatic DLC installer or title/region verification for packed packages is provided.
+
+From v1.1.3, Update now downloads a SHA-256-verified official NSIS setup inside Tome, stages it in an empty folder, and uses the existing replacement/rollback helper before restarting. It does not replace user data, saves, artwork, reports, or emulators. It will not restart during gameplay. A full installer is currently needed; differential packages are not yet supported. The first upgrade from v1.1.2 is still manual.
