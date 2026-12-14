@@ -410,7 +410,7 @@ while ($true) {
   if ($appPid -gt 0 -and -not $menu -and ($now - $tbAt).TotalMilliseconds -gt $(if ($now -lt $frontUntil) { 250 } else { 1000 })) { $tbAt = $now; [XI]::KeepFront($self, [int[]]$fam) | Out-Null }
   # for a few seconds after Boxshelf handed over (FRONT): the taskbar / desktop ending up active means the game lost the
   # focus on its way up (the taskbar then shows over it until a click), so the game goes back to the front
-  if ($appPid -gt 0 -and -not $menu -and $now -lt $frontUntil -and ($now - $refAt).TotalMilliseconds -gt 400) { $refAt = $now; if ([XI]::FgIsShell()) { FrontGame | Out-Null } }
+  if ($appPid -gt 0 -and -not $menu -and $now -lt $frontUntil -and ($now - $refAt).TotalMilliseconds -gt 400) { $refAt = $now; if ([XI]::FgIsShell() -or [int][XI]::FgPid() -eq $parentPid) { FrontGame | Out-Null } }
   # the game's window is up and fullscreen: Boxshelf can lift its loading screen now (gives up after a minute)
   if ($waitFs -and $appPid -gt 0 -and ($now - $wfAt).TotalMilliseconds -gt 100) { $wfAt = $now
     if ([XI]::FullscreenOf([int[]]$fam)) { Write-Output "GAMEFS"; $waitFs = $false; $everFs = $true } elseif (($now - $t0).TotalSeconds -gt 60) { $waitFs = $false } }
@@ -443,7 +443,7 @@ while ($true) {
       # MENU 1: start from the buttons as they are now (no stale taps); FRONT: the game in front, the pointer parked in the corner
       if ($w[0] -eq 'MENU') { $menu = ($w[1] -eq '1'); if ($menu) { $fresh = $true; $acc = @(0,0,0,0,0,0) }; if (-not $ninStart) { [XI]::NinOn = $menu } }
       # (FRONT keep: the Home menu closing over a media app, where the pointer is the user's own and stays put)
-      elseif ($w[0] -eq 'FRONT') { FrontGame | Out-Null; $frontUntil = (Get-Date).AddSeconds(8); if (-not ($mouse -and $w[1] -eq 'keep')) { [XI]::SetCursorPos(32000, 32000) | Out-Null } }
+      elseif ($w[0] -eq 'FRONT') { $fgOk = FrontGame; Write-Output ('GAMEFOCUS ' + $(if ($fgOk) { 1 } else { 0 })); $frontUntil = (Get-Date).AddSeconds(8); if (-not ($mouse -and $w[1] -eq 'keep')) { [XI]::SetCursorPos(32000, 32000) | Out-Null } }
       # FOCUS <hwnd>: give Boxshelf's own window the keyboard focus (Windows refuses a background app asking for it itself;
       # this helper may, because it just sent input). Without focus Chromium delivers no controller input to the shelf.
       elseif ($w[0] -eq 'FOCUS') { $fh = [IntPtr][long]$w[1]; for ($k = 0; $k -lt 4; $k++) { [XI]::Tap([byte]0x87); [XI]::SetForegroundWindow($fh) | Out-Null; Start-Sleep -Milliseconds 60; if ([XI]::GetForegroundWindow() -eq $fh) { break } }
@@ -610,6 +610,7 @@ function start(comboName, holdMs, onQuit, opts = {}) {
       if (line.startsWith('BTN ') && opts.onButton) { const [, name, d] = line.split(' '); try { opts.onButton(name, d === '1'); } catch {} }
       if (line.startsWith('KEYS-DONE ') || line.startsWith('KEYS-FAIL ')) { const ok = line.startsWith('KEYS-DONE'), id = line.slice(10).trim(); const f = pendingKeys.get(id); if (f) { pendingKeys.delete(id); if (!ok) log('padwatch: the game window could not be brought to the front, keys not sent'); try { f(ok); } catch {} } }
       if (line.startsWith('FOCUSED ')) { if (line.endsWith('1')) focusWant = null; } if (line.startsWith('FOCUSED ')) log('padwatch: gave Tome the focus', line.endsWith('1') ? 'ok' : '(Windows refused)');
+      if (line.startsWith('GAMEFOCUS ')) log('padwatch: game focus handoff', line.endsWith('1') ? 'ok' : 'Windows refused; retrying during handoff');
       if (line === 'FULLSCREEN-SKIPPED') log('padwatch: app never came to the front, fullscreen key not sent');
     }
   });

@@ -28,13 +28,15 @@
     back: P('M15 5l-7 7 7 7')
   };
   const LABEL = { resume: 'Resume', save: 'Save state', load: 'Load state', shot: 'Screenshot', quit: 'Quit to shelf', power: 'Power', ach: 'Achievements',
-    shelfhome: 'Home shelf', museum: 'Museum', settings: 'Settings', sessionsettings: 'Game settings', layout: 'Menu layout', motion: 'Reduce motion', emulatorinfo: 'Running emulator', controls: 'Controls', desktop: 'Go to desktop',
+    shelfhome: 'Home shelf', museum: 'Museum', settings: 'Settings', sessionsettings: 'Game settings', layout: 'Menu layout', motion: 'Reduce motion', emulatorinfo: 'Running emulator', controls: 'Controller mapping', ctlstatus: 'Detected XInput devices', ctlslot: 'Controller slot', ctla: 'Game A', ctlb: 'Game B', ctlx: 'Game X / Wii 1', ctly: 'Game Y / Wii 2', ctlstyle: 'Wii Remote type', controllerapply: 'Apply mapping and quit game', controllernative: 'Quit game and open emulator settings', desktop: 'Go to desktop',
     sleep: 'Sleep', restart: 'Restart', shutdown: 'Shut down', quitapp: 'Quit Tome', back: 'Back' };
-  const HOLD = new Set(['quit', 'restart', 'shutdown', 'quitapp']); // these need A held, so a stray press never does them
+  const HOLD = new Set(['quit', 'restart', 'shutdown', 'quitapp', 'controllerapply', 'controllernative']); // these need A held, so a stray press never does them
   const SEP_BEFORE = new Set(['power', 'quit']);
   let main = [], power = [], items = [], inPower = false, inSettings = false, prefsBusy = false, sel = 0, mainSel = 0, open = false, info = null, holdT = 0, holdStart = 0, toastT = 0, clockT = 0;
   const HOLD_MS = 900;
 
+  let inControls=false, ctl=null, ctlLoading=false, ctlSeq=0;
+  const ctlFaces={ctla:'a',ctlb:'b',ctlx:'x',ctly:'y'};
   function fmtFor(ms) { const m = Math.max(1, Math.round(ms / 60000)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60 ? (m % 60) + ' min' : ''}`.trim(); }
   function tick() {
     $('clock').textContent = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
@@ -50,7 +52,12 @@
     if (id === 'layout') return info.layout === 'center' ? 'Centred' : 'Side';
     if (id === 'motion') return document.body.classList.contains('reduce-motion') ? 'On' : 'Off';
     if (id === 'emulatorinfo') return info.emulator || 'External game';
-    if (id === 'controls') return 'Share / View (hold) · Ctrl+Shift+F12';
+    if (id === 'controls') return '›';
+    if (id === 'ctlstatus') return ctlLoading ? 'Detecting…' : !ctl ? 'Not available' : ctl.slots.length ? ctl.slots.map(s=>'P'+(s+1)).join(', ') : 'None · use native settings';
+    if (id === 'ctlslot') return ctl ? 'P'+(ctl.profile.slot+1) : '';
+    if (ctlFaces[id]) return ctl ? 'Physical '+ctl.profile.face[ctlFaces[id]] : '';
+    if (id === 'ctlstyle') return ctl && ctl.profile.style === 'sideways' ? 'Sideways' : 'Nunchuk';
+    if (id === 'controllerapply' || id === 'controllernative') return 'Quits game · hold '+glyph('ok');
     if ((id === 'restart' || id === 'shutdown') && info && info.inGame) return `closes the game · hold ${glyph('ok')}`;
     if (HOLD.has(id)) return `hold ${glyph('ok')}`;
     if ((id === 'save' || id === 'load') && info && info.slot) return `slot ${info.slot}`;
@@ -61,14 +68,14 @@
   }
   function render() {
     const nav = $('items'); nav.innerHTML = '';
-    document.body.classList.toggle('in-power', inPower); document.body.classList.toggle('in-settings', inSettings); document.body.classList.toggle('in-ach', inAch);
+    document.body.classList.toggle('in-power', inPower); document.body.classList.toggle('in-settings', inSettings); document.body.classList.toggle('in-controls',inControls); document.body.classList.toggle('in-ach', inAch);
     if (inAch) { renderAch(nav); foot(); return; }
-    if (inPower || inSettings) { const h = document.createElement('div'); h.className = 'subhead'; h.textContent = inSettings ? 'Current game · session preferences' : 'Power'; nav.append(h); }
+    if (inPower || inSettings) { const h = document.createElement('div'); h.className = 'subhead'; h.textContent = inControls ? 'Controller · save game before applying' : inSettings ? 'Current game · session preferences' : 'Power'; nav.append(h); }
     items.forEach((id, i) => {
       if (!inPower && SEP_BEFORE.has(id) && i > 0) nav.append(Object.assign(document.createElement('div'), { className: 'sep' }));
       const el = document.createElement('div'); el.className = 'item' + (i === sel ? ' sel' : '') + (HOLD.has(id) ? ' danger' : ''); el.setAttribute('role', 'menuitem');
       const sub = subFor(id);
-      el.innerHTML = `<svg viewBox="0 0 24 24">${ICON[id] || (['sessionsettings','layout','motion','emulatorinfo','controls'].includes(id) ? ICON.settings : '')}</svg><span></span>`; el.lastChild.textContent = id === 'ach' ? achLabel() : LABEL[id] || id; // text parts as text: sub can carry values from the main process
+      el.innerHTML = `<svg viewBox="0 0 24 24">${ICON[id] || ((['sessionsettings','layout','motion','emulatorinfo','controls','controllerapply','controllernative'].includes(id) || id.startsWith('ctl')) ? ICON.settings : '')}</svg><span></span>`; el.lastChild.textContent = id === 'ach' ? achLabel() : LABEL[id] || id; // text parts as text: sub can carry values from the main process
       if (sub) { const sp = document.createElement('span'); sp.className = 'sub'; sp.textContent = sub; el.append(sp); }
       if (HOLD.has(id)) { const h = document.createElement('span'); h.className = 'hold'; el.append(h); }
       nav.append(el);
@@ -99,8 +106,36 @@
   }
   function enterPower() { mainSel = sel; inPower = true; items = power.concat(['back']); sel = 0; render(); cue('open'); }
   function leavePower() { inPower = false; items = main; sel = mainSel; render(); cue('back'); }
-  function enterSettings() { mainSel = sel; inSettings = true; items = ['layout','motion','emulatorinfo','controls','back']; sel = 0; render(); cue('open'); }
-  function leaveSettings() { inSettings = false; items = main; sel = mainSel; render(); cue('back'); }
+  function settingsItems(){return ['layout','motion','emulatorinfo',...(info&&info.controllerSettings?['controls']:[]),'back'];}
+  function enterSettings() { mainSel = sel; inSettings = true; items = settingsItems(); sel = 0; render(); cue('open'); }
+  function leaveSettings() { inControls=false;ctlSeq++;inSettings = false; items = main; sel = mainSel; render(); cue('back'); }
+  function ctlToast(msg){const t=$('toast');t.textContent=msg;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),2600);}
+  async function enterControls(){
+    if(!api.controls)return;inControls=true;ctlLoading=true;ctl=null;const seq=++ctlSeq;
+    items=['ctlstatus','back'];sel=0;render();cue('open');
+    try{
+      const data=await api.controls({mode:'status'});
+      if(!open||!inControls||seq!==ctlSeq)return;
+      if(!data)throw Error('Controller information unavailable');
+      ctl={...data,profile:data.config&&data.config.profile};
+      // Prefer the sole attached XInput controller when the existing device is not XInput.
+      if(ctl.profile&&ctl.slots.length===1&&!/^XInput\//i.test(data.config.device))ctl.profile.slot=ctl.slots[0];
+      items=['ctlstatus',...(ctl.supported&&ctl.slots.length?['ctlslot','ctla','ctlb','ctlx','ctly',...(ctl.system==='wii'?['ctlstyle']:[]),'controllerapply']:[]),'controllernative','back'];
+    }catch(e){if(seq!==ctlSeq||!inControls||!open)return;items=['controllernative','back'];ctlToast(e.message||'Controller information unavailable');}
+    finally{if(seq===ctlSeq&&inControls&&open){ctlLoading=false;sel=0;render();}}
+  }
+  function leaveControls(){ctlSeq++;inControls=false;ctl=null;items=settingsItems();sel=Math.max(0,items.indexOf('controls'));render();cue('back');}
+  async function applyControls(){
+    if(!ctl||!ctl.profile||!ctl.slots.includes(ctl.profile.slot)||prefsBusy)return;
+    prefsBusy=true;const seq=ctlSeq;
+    try{
+      const r=await api.controls({mode:'prepare',profile:ctl.profile});
+      if(seq!==ctlSeq||!open||!inControls)return;
+      if(!r||!r.ok)throw Error('Controller mapping not accepted');
+      close('controllerapply');
+    }catch(e){if(open&&seq===ctlSeq)ctlToast(e.message||'Could not save mapping');}
+    finally{prefsBusy=false;}
+  }
   async function changePreference(id) {
     if (!api.preferences || prefsBusy) return; prefsBusy = true; const current = info;
     try { const p = await api.preferences(id === 'layout' ? {layout: info.layout === 'center' ? 'side' : 'center'} : {reduceMotion: !document.body.classList.contains('reduce-motion')});
@@ -245,20 +280,26 @@
     if (!open) return; cancelHold();
     if (id === 'sessionsettings') return enterSettings();
     if (id === 'layout' || id === 'motion') { changePreference(id); return; }
-    if (id === 'emulatorinfo' || id === 'controls') return;
+    if(id==='controls'){enterControls();return;}
+    if(id==='ctlstatus'){enterControls();return;}
+    if(id==='ctlslot'&&ctl){const i=ctl.slots.indexOf(ctl.profile.slot);ctl.profile.slot=ctl.slots[(i+1)%ctl.slots.length];render();return;}
+    if(ctlFaces[id]&&ctl){const k=ctlFaces[id],buttons=['A','B','X','Y'];ctl.profile.face[k]=buttons[(buttons.indexOf(ctl.profile.face[k])+1)%buttons.length];render();return;}
+    if(id==='ctlstyle'&&ctl){ctl.profile.style=ctl.profile.style==='nunchuk'?'sideways':'nunchuk';render();return;}
+    if(id==='controllerapply'){applyControls();return;}
+    if(id==='emulatorinfo')return;
     if (id === 'ach') return enterAch();
     if (id === 'power') return enterPower();
-    if (id === 'back') return inSettings ? leaveSettings() : leavePower();
+    if (id === 'back') return inControls ? leaveControls() : inSettings ? leaveSettings() : leavePower();
     close(id);
   }
   // once the closing cue has played, the menu's audio fades and sleeps (it ran for the whole game otherwise); a cue wakes it
   let sndT = 0;
-  function close(action) { if (!open) return; cancelHold(); cue(!action || action === 'resume' || action === 'quit' ? 'back' : 'open'); open = false; inPower = false; inSettings = false; document.body.classList.remove('open'); clearInterval(clockT); api.act(action || 'resume');
+  function close(action) { if (!open) return; cancelHold(); cue(!action || action === 'resume' || action === 'quit' ? 'back' : 'open'); open = false; inPower = false; inSettings = false; inControls=false; ctlSeq++; document.body.classList.remove('open'); clearInterval(clockT); api.act(action || 'resume');
     clearTimeout(sndT); sndT = setTimeout(() => { if (!open && window.Sound && Sound.fadeOut) { try { Sound.fadeOut(400); } catch {} } }, 900); }
 
   api.onOpen(d => {
     info = d || {}; main = (info.actions && info.actions.length ? info.actions : ['resume', 'quit']); power = info.power || ['sleep', 'restart', 'shutdown'];
-    items = main; inPower = false; inSettings = false; sel = 0; cancelHold(); // a hold still filling from the last time must not fire in this one
+    items = main; inPower = false; inSettings = false; inControls=false; ctlSeq++; sel = 0; cancelHold(); // a hold still filling from the last time must not fire in this one
     achReset(); if (info.inGame && info.ach) addAch(); // (beta.14) Achievements, for a game that has some
     ptr = null; document.body.classList.remove('pointer');
     document.documentElement.style.setProperty('--accent', info.accent || '#9d8cff');
@@ -298,7 +339,7 @@
       if (HOLD.has(id)) { if (down) { holdStart = performance.now(); cancelAnimationFrame(holdT); holdT = requestAnimationFrame(holdLoop); } else cancelHold(); }
       else if (down) choose(id);
     }
-    else if (down && btn === 'b') { if (inSettings) leaveSettings(); else if (inPower) leavePower(); else close('resume'); }
+    else if (down && btn === 'b') { if (inControls) leaveControls(); else if (inSettings) leaveSettings(); else if (inPower) leavePower(); else close('resume'); }
     else if (down && (btn === 'home' || btn === 'start')) close('resume');
   }
   if (api.onPaused) api.onPaused(p => { if (!info || !info.inGame) return; info.paused = !!p; document.body.classList.toggle('is-paused', !!p); if (open && !inAch) render(); }); /* the pause lands a moment after the menu appears */

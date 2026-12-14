@@ -44,4 +44,13 @@ function list() {
   return flight;
 }
 
-module.exports = { list, parse };
+// Query real XInput slots, not vendor guesses.
+function parseSlots(out) {
+  return [...new Set(String(out||'').split(/\r?\n/).map(l=>/^XINPUT ([0-3])$/.exec(l.trim())).filter(Boolean).map(m=>+m[1]))].sort((a,b)=>a-b);
+}
+async function xinputSlots() {
+  if(process.platform!=='win32')return [];
+  const ps = "Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class TomeXInput { [StructLayout(LayoutKind.Sequential)] public struct State { public uint Packet; public ushort Buttons; public byte LT, RT; public short LX, LY, RX, RY; } [DllImport(\"xinput1_4.dll\")] public static extern uint XInputGetState(uint i, out State state); }'; foreach($i in 0..3){ $s=New-Object TomeXInput+State; if([TomeXInput]::XInputGetState($i,[ref]$s) -eq 0){ Write-Output ('XINPUT '+$i) } }";
+  return new Promise(resolve=>execFile('powershell.exe',['-NoProfile','-NonInteractive','-Command',ps],{windowsHide:true,timeout:5000},(err,out)=>resolve(err?[]:parseSlots(out))));
+}
+module.exports = { list, parse, xinputSlots, parseSlots };

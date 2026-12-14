@@ -8,6 +8,7 @@ contextBridge.exposeInMainWorld('home', {
   // (beta.14) Achievements: the item joins the open menu when main knows the game has some; the list, read-only
   onAch: fn => ipcRenderer.on('home:ach', (e, d) => fn(d)),
   achList: force => ipcRenderer.invoke('home:achList', !!force).then(r => { if (r && r.ok) return r.data; throw new Error((r && r.error) || 'The achievements did not load.'); }),
+  controls: request => ipcRenderer.invoke('home:controller', request),
   preferences: patch => ipcRenderer.invoke('home:preferences', patch),
   act: action => ipcRenderer.send('home:act', String(action))
 });
