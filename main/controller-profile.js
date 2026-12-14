@@ -47,6 +47,7 @@ function apply(system,exe,p,{onlyEmpty=false}={}){
   const t=target(system,exe);if(!t)throw Error('Use native controller settings for this emulator.');
   const s=readSection(t.file,t.section);
   if(onlyEmpty&&(s.Device||Object.keys(s).some(k=>k.startsWith('Buttons/')&&s[k])||(system==='wii'&&s.Source&&s.Source!=='1')))return {ok:true,skipped:true};
+  if(onlyEmpty&&system==='gc'){const port=readSection(t.core,'Core').SIDevice0;if(port&&port!=='6')return {ok:true,skipped:true};}
   const want=profile(system,p);
   emucfg.setIni(t.file,t.section,want,'Tome controller:');
   const got=readSection(t.file,t.section);

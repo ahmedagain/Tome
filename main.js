@@ -647,7 +647,7 @@ function watchPad(opts) {
   try { if (alive()) { const b = win.getNativeWindowHandle(); padwatch.setSelf(b.length >= 8 ? b.readBigUInt64LE(0).toString() : String(b.readUInt32LE(0))); } } catch {}
   const home = cfg.ui.homeMenu !== false && !!opts.home;
   sessionShortcut(home && !!opts.appPid);
-  if (cfg.ui.quitCombo === false && !(opts.mouse || opts.fullscreenKey || home)) return;
+  if (cfg.ui.quitCombo === false && !(opts.appPid || opts.mouse || opts.fullscreenKey || home)) return;
   // with the quit combo turned off, use a mask no pad can press so only the other duties remain
   const combo = cfg.ui.quitCombo === false ? null : (cfg.ui.quitComboKeys || 'l3+r3');
   padwatch.start(combo || 'none', 900, () => { log('Quit combo: closing', launcher.isRunning() ? 'emulator' : 'nothing'); if (launcher.isRunning()) coverForQuit(); closeGame(); },
@@ -805,7 +805,7 @@ homemenu.init({ padwatch, log, getWin: () => (alive() ? win : null), getUi: () =
   controllerInfo: async (meta, requested) => {
     if(process.platform!=='win32'||!launcher.isRunning()||!meta.file||!meta.exe||!paths.isFile(meta.exe))return null;
     const supported=controllerProfile.supported(meta.systemId,meta.exe);
-    if(requested!==undefined){if(!supported)throw Error('Use native controller settings for this emulator.');return {profile:controllerProfile.normalize(requested)};}
+    if(requested!==undefined){if(!supported)throw Error('Use native controller settings for this emulator.');const p=controllerProfile.normalize(requested);if(!(await padsense.xinputSlots()).includes(p.slot))throw Error('That XInput controller is no longer connected.');return {profile:p};}
     const slots=await padsense.xinputSlots();
     let config=null;try{if(supported)config=controllerProfile.current(meta.systemId,meta.exe);}catch(e){log('Controller config read:',e.message);}
     return {supported:!!config,slots,config,system:meta.systemId,emulator:path.basename(meta.exe)};
@@ -1738,7 +1738,7 @@ async function launchGameNow(systemId, file, sc) {
   const extra = ipl ? ['-C', 'Dolphin.Core.SkipIPL=False'] : [];
   // Dolphin's warning pop-ups (e.g. "IPL file is not a known good dump") use its panic handlers.
   if (ipl && sc.hideDolphinWarnings) extra.push('-C', 'Dolphin.Interface.UsePanicHandlers=False');
-  if(process.platform==='win32'&&controllerProfile.supported(systemId,sc.emulator)){
+  if(process.platform==='win32'&&cfg.emuSetup.auto!==false&&controllerProfile.supported(systemId,sc.emulator)){
     try{const current=controllerProfile.current(systemId,sc.emulator);if(current&&!current.configured&&!current.device&&(!current.source||current.source==='1')){
       const slots=await padsense.xinputSlots();if(slots.length===1){const r=controllerProfile.apply(systemId,sc.emulator,{...current.profile,slot:slots[0]},{onlyEmpty:true});if(!r.skipped)log('Automatic controller profile:',r.device,systemId);}
     }}catch(e){log('Automatic controller profile skipped:',e.message);}

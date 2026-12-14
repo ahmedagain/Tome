@@ -54,7 +54,7 @@
     if (id === 'emulatorinfo') return info.emulator || 'External game';
     if (id === 'controls') return '›';
     if (id === 'ctlstatus') return ctlLoading ? 'Detecting…' : !ctl ? 'Not available' : ctl.slots.length ? ctl.slots.map(s=>'P'+(s+1)).join(', ') : 'None · use native settings';
-    if (id === 'ctlslot') return ctl ? 'P'+(ctl.profile.slot+1) : '';
+    if (id === 'ctlslot') return ctl ? 'P'+(ctl.profile.slot+1)+' · press to change' : '';
     if (ctlFaces[id]) return ctl ? 'Physical '+ctl.profile.face[ctlFaces[id]] : '';
     if (id === 'ctlstyle') return ctl && ctl.profile.style === 'sideways' ? 'Sideways' : 'Nunchuk';
     if (id === 'controllerapply' || id === 'controllernative') return 'Quits game · hold '+glyph('ok');
@@ -80,6 +80,7 @@
       if (HOLD.has(id)) { const h = document.createElement('span'); h.className = 'hold'; el.append(h); }
       nav.append(el);
     });
+    if(inControls)nav.querySelector('.item.sel')?.scrollIntoView({block:'nearest'});
     foot();
   }
   // the prompts along the bottom (beta.14: a tap or click on one does it, for mouse and touch)
@@ -119,14 +120,15 @@
       if(!data)throw Error('Controller information unavailable');
       ctl={...data,profile:data.config&&data.config.profile};
       // Prefer the sole attached XInput controller when the existing device is not XInput.
-      if(ctl.profile&&ctl.slots.length===1&&!/^XInput\//i.test(data.config.device))ctl.profile.slot=ctl.slots[0];
+      if(ctl.profile&&ctl.slots.length&&!ctl.slots.includes(ctl.profile.slot))ctl.profile.slot=ctl.slots[0];
       items=['ctlstatus',...(ctl.supported&&ctl.slots.length?['ctlslot','ctla','ctlb','ctlx','ctly',...(ctl.system==='wii'?['ctlstyle']:[]),'controllerapply']:[]),'controllernative','back'];
     }catch(e){if(seq!==ctlSeq||!inControls||!open)return;items=['controllernative','back'];ctlToast(e.message||'Controller information unavailable');}
     finally{if(seq===ctlSeq&&inControls&&open){ctlLoading=false;sel=0;render();}}
   }
   function leaveControls(){ctlSeq++;inControls=false;ctl=null;items=settingsItems();sel=Math.max(0,items.indexOf('controls'));render();cue('back');}
   async function applyControls(){
-    if(!ctl||!ctl.profile||!ctl.slots.includes(ctl.profile.slot)||prefsBusy)return;
+    if(!ctl||!ctl.profile||prefsBusy)return;
+    if(!ctl.slots.includes(ctl.profile.slot)){ctlToast('Choose a connected controller slot first');return;}
     prefsBusy=true;const seq=ctlSeq;
     try{
       const r=await api.controls({mode:'prepare',profile:ctl.profile});
