@@ -64,6 +64,7 @@ const addons = require('./main/addons');
 const folderMods = require('./main/folder-mods');
 const saveBackups = require('./main/save-backups');
 const nativeRecomp = require('./main/native-recomp');
+const recompCatalog = require('./main/recomp-catalog');
 const nx2 = require('./main/nx2'); // Switch 2: unpacked games and their newest update
 const wiimote = require('./main/wiimote'); // the Wii remote on the shelf (through a DolphinBar)
 const padsense = require('./main/padsense'); // which real controllers are plugged in (button prompts)
@@ -1648,6 +1649,22 @@ handle('game:saves',async ({id,title}={})=>{
   }return {ok:changed,games:cfg.games};}finally{modsDialogOpen=false;}
 });
 
+handle('game:recompCatalog',async ()=>{
+  busyCheck();if(cfg.ui.kid&&cfg.ui.kid.on&&cfg.ui.kid.pin)throw Error('Catalog is disabled in Kid mode.');
+  const parent=alive()?win:undefined;modsDialogOpen=true;const platforms=['All','Switch','Switch 2','N64','SNES'];let filter='All',page=0;
+  try{for(;;){const entries=recompCatalog.list(filter,process.platform==='linux'),start=page*7,shown=entries.slice(start,start+7),buttons=shown.map(x=>x.title+' — '+x.project),actions=shown.map(x=>({kind:'entry',x}));const add=(label,kind)=>{buttons.push(label);actions.push({kind})};
+    if(page)add('Previous page','prev');if(start+7<entries.length)add('Next page','next');add('Change console filter','filter');add('Done','done');
+    const r=await dialog.showMessageBox(parent,{type:'info',title:'Tome — Recompilation catalog',message:filter+' · '+entries.length+' projects',detail:'Browse native console projects. Entries are an offline directory, not a compatibility or safety endorsement. Only install software from trusted sources. Tome supplies no game dumps or keys.',buttons,defaultId:buttons.length-1,cancelId:buttons.length-1,noLink:true});const a=actions[r.response];if(!a||a.kind==='done')break;if(a.kind==='prev'){page--;continue}if(a.kind==='next'){page++;continue}if(a.kind==='filter'){const f=await dialog.showMessageBox(parent,{message:'Choose console',buttons:[...platforms,'Cancel'],defaultId:platforms.length,cancelId:platforms.length,noLink:true});if(platforms[f.response]){filter=platforms[f.response];page=0}continue}
+    const x=a.x,choices=['Open official project'],canInstall=process.platform==='win32'&&process.arch==='x64'&&x.repo;if(canInstall)choices.push('Check verified ZIP releases');choices.push('Back');
+    const detail=await dialog.showMessageBox(parent,{title:x.title,message:x.project+' · '+x.console,detail:(x.repo||x.website)+'\nSome projects require you to supply your own lawful game files and prepare the game separately.',buttons:choices,defaultId:choices.length-1,cancelId:choices.length-1,noLink:true});
+    if(detail.response===0){await shell.openExternal(x.repo?'https://github.com/'+x.repo:x.website);continue}
+    if(!canInstall||detail.response!==1)continue;let releases;try{releases=await recompCatalog.available(x.id)}catch(e){await dialog.showMessageBox(parent,{type:'warning',message:'Could not check releases',detail:e.message});continue}
+    if(!releases.length){await dialog.showMessageBox(parent,{message:'No eligible verified Windows ZIP release',detail:'Use the official project’s instructions. Tome does not guess which package or run unverified archives.'});continue}
+    const options=releases.slice(0,10),selection=await dialog.showMessageBox(parent,{message:'Select official ZIP release',detail:'SHA-256 and package size will be verified before extraction. Only install software you trust.',buttons:[...options.map(v=>v.name+' · '+Math.round(v.size/1048576)+' MB'),'Cancel'],defaultId:options.length,cancelId:options.length,noLink:true});const asset=options[selection.response];if(!asset)continue;
+    const chosen=await openDialog(parent,{title:'Choose parent directory for new project installation',properties:['openDirectory']});if(chosen.canceled||!chosen.filePaths[0])continue;
+    try{const installed=await recompCatalog.install(x.id,asset,chosen.filePaths[0],p=>{if(alive())win.webContents.send('app:notice',p.phase==='downloading'?'Downloading '+x.project+' '+(p.pct==null?'':p.pct+'%'):'Extracting '+x.project)});const result=await dialog.showMessageBox(parent,{message:'Project extracted',detail:installed.folder+'\nPrepare the game using the project’s instructions if needed. Register the trusted executable with Add recompilation when ready.',buttons:['Open folder','Done'],defaultId:1,cancelId:1});if(result.response===0)await shell.openPath(installed.folder)}catch(e){await dialog.showMessageBox(parent,{type:'warning',message:'Project install failed',detail:e.message})}
+  }return {ok:true};}finally{modsDialogOpen=false}
+});
 handle('game:addRecomp',async ()=>{
   busyCheck();if(cfg.ui.kid&&cfg.ui.kid.on&&cfg.ui.kid.pin)throw Error('Adding games is disabled in Kid mode.');
   const parent=alive()?win:undefined,defs=nativeRecomp.supported.map(id=>CONSOLES.find(d=>d.id===id)).filter(Boolean);modsDialogOpen=true;

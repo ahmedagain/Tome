@@ -19,3 +19,5 @@ Box art, manuals and game information are downloaded at the user's request from 
 thumbnails, the LaunchBox Games Database, GameTDB, GamesDatabase.org, the Internet Archive, Steam and RetroAchievements)
 and remain the property of their owners. Boxshelf doesn't include or distribute any games, BIOS files or keys, and the
 console names and logos it shows belong to their owners.
+
+The offline recompilation project directory (`main/recomp-catalog-data.json`) is adapted from the GPL-3.0 catalog at https://github.com/therealshulgin/mango/blob/80b03887b5ff02e01a2cdfeddafa1514d2a53b5b/catalog.json. It contains only project metadata and links, not game files or artwork. The upstream license is included in `LICENSE`.

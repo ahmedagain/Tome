@@ -15,7 +15,7 @@ Keep the name Tome and the physical-collection identity. Replace the awkward Win
 |---|---|---|
 | Library | src/components/library/CarouselView.tsx, GridView.tsx; hooks/useAppNavigation.ts | Home carousel/grid, persistent view, actions dock; preserve existing console shelves and stable IDs |
 | Discovery | scanner/*, drives/*, dumps/* | Opt-in multi-drive discovery, missing vs unplugged state, reconciliation, manifests, manual native recomp entries |
-| Catalog | catalog.json, catalog/*, CatalogView.tsx | 311 entries observed in source; validate remote catalog, group variants, cache offline, install from official project releases only |
+| Catalog | catalog.json, catalog/*, CatalogView.tsx | 311-entry offline directory, console filtering, official project links and checksum-verified Windows ZIP extraction added; remote refresh, variant grouping and automatic setup still outstanding |
 | Setup | recomp_setup.rs, PrepareWizardModal.tsx, updater/prepare.rs | Select local lawful dumps/update/DLC and build options; validate identities, stream progress, no game/key distribution |
 | Mods | mods.rs, GameModsTab.tsx | Folder toggle/import and bounded ZIP staging now; per-adapter native INI order, conflict handling and controller-first in-app panel later |
 | Saves | backups.rs, GameBackupsTab.tsx | Manual per-game folder linking, snapshots and transactional pre-restore protection now; automatic discovery and pre-update snapshots still outstanding |

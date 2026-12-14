@@ -228,6 +228,7 @@ $("homePrev").onclick=()=>homePage(-1);$("homeNext").onclick=()=>homePage(1);
 $("homeViewToggle").onclick=()=>{setInput("pointer");homeToggleView()};
 $("homeSearch").onclick=()=>{if(homeBrowse()&&window.BS_FIND)BS_FIND.open("pointer")};
 $("homeAdd").onclick=()=>{if(homeBrowse())Setup.open()};
+$("homeCatalog").onclick=async()=>{if(!homeBrowse()||!api.recompCatalog||kidBlock())return;try{await api.recompCatalog()}catch(e){toast(String(e&&e.message||e))}};
 $("homeRecomp").onclick=async()=>{if(!homeBrowse()||!api.addRecomp||kidBlock())return;try{const r=await api.addRecomp();if(r&&r.games&&cfgInfo)cfgInfo.config.games=r.games;if(r&&r.ok)toast("Native recompilation added")}catch(e){toast(String(e&&e.message||e))}};
 $("homeInspect").onclick=()=>{if(homeBrowse())openInspect()};
 $("homeFavorite").onclick=()=>{if(homeBrowse()&&curGame())toggleFav()};
@@ -435,7 +436,7 @@ function homeGrid(){
   const g=curGame(),items=HOME.items,view=homeView(),span=view==="grid"?HOME_PAGE:HOME_CAROUSEL;
   const start=view==="grid"?Math.floor(sel/span)*span:Math.max(0,Math.min(sel-Math.floor(span/2),items.length-span));
   const grid=$("homeGrid"),end=Math.min(start+span,items.length);
-  host.dataset.view=view;$("homeRecomp").hidden=!api.addRecomp||kidOn();
+  host.dataset.view=view;$("homeRecomp").hidden=!api.addRecomp||kidOn();$("homeCatalog").hidden=!api.recompCatalog||kidOn();
   $("homeViewToggle").textContent=view==="grid"?"Carousel":"Grid";
   $("homeViewToggle").setAttribute("aria-pressed",String(view==="grid"));
   const visible=items.slice(start,end);

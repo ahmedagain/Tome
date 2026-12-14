@@ -1,0 +1,4 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),c=require('../main/recomp-catalog');
+test('catalog validates metadata and filters native platforms',()=>{const all=c.list();assert.equal(all.length,311);assert.equal(new Set(all.map(x=>x.id)).size,all.length);assert.ok(c.list('Switch').every(x=>x.system==='sw'));assert.ok(c.list('All',true).every(x=>x.linux));assert.throws(()=>c.get('bad'),/Unknown/);});
+test('release selection requires exact official URL and checksum',()=>{const x=c.list().find(x=>x.repo),tag='v1.0',name='game-win64.zip',a={name,size:1024,digest:'sha256:'+'a'.repeat(64),browser_download_url:'https://github.com/'+x.repo+'/releases/download/'+tag+'/'+name},r={tag_name:tag,assets:[a]};assert.equal(c.assets(x,r).length,1);assert.equal(c.assets(x,{...r,assets:[{...a,digest:null}]}).length,0);assert.equal(c.assets(x,{...r,assets:[{...a,browser_download_url:'https://example.com/game.zip'}]}).length,0);});
