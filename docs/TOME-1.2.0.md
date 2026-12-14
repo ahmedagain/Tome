@@ -17,7 +17,7 @@ Keep the name Tome and the physical-collection identity. Replace the awkward Win
 | Discovery | scanner/*, drives/*, dumps/* | Opt-in multi-drive discovery, missing vs unplugged state, reconciliation, manifests, manual native recomp entries |
 | Catalog | catalog.json, catalog/*, CatalogView.tsx | 311-entry offline directory, console filtering, official project links and checksum-verified Windows ZIP extraction added; remote refresh, variant grouping and automatic setup still outstanding |
 | Setup | recomp_setup.rs, PrepareWizardModal.tsx, updater/prepare.rs | Select local lawful dumps/update/DLC and build options; validate identities, stream progress, no game/key distribution |
-| Mods | mods.rs, GameModsTab.tsx | Folder toggle/import and bounded ZIP staging now; per-adapter native INI order, conflict handling and controller-first in-app panel later |
+| Mods | mods.rs, GameModsTab.tsx | Folder toggle/import, bounded ZIP staging, and native INI order for supported recompilation INIs now; conflict handling and controller-first in-app panel later |
 | Saves | backups.rs, GameBackupsTab.tsx | Manual per-game folder linking, snapshots and transactional pre-restore protection now; automatic discovery and pre-update snapshots still outstanding |
 | Graphics | graphics.rs, GraphicsView.tsx, runtimes.rs | Per-game capability mapping, global overrides and presets; local runtime DLL vault where licensed and supported |
 | Launch | launcher/*, emulation/* | Preserve Tome emulator support; manually registered native recomp path and history added; adapter discovery, preparation, graceful-stop verification and optional pinned gopher64/ares still outstanding |

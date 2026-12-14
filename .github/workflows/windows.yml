@@ -39,7 +39,7 @@ jobs:
       - name: Branding and release regression tests
         run: node scripts/tome-regression-test.js
       - name: Application behavior regression tests
-        run: node --test tests/update-channel.test.js tests/emudownload.test.js tests/session.test.js tests/library.test.js tests/controller-profile.test.js tests/addons.test.js tests/folder-mods.test.js tests/save-backups.test.js tests/native-recomp.test.js tests/recomp-catalog.test.js tests/setup-update.test.js
+        run: node --test tests/update-channel.test.js tests/emudownload.test.js tests/session.test.js tests/library.test.js tests/controller-profile.test.js tests/addons.test.js tests/folder-mods.test.js tests/save-backups.test.js tests/native-recomp.test.js tests/recomp-catalog.test.js tests/ini-mods.test.js tests/setup-update.test.js
       - name: Compile native external game test fixture
         shell: pwsh
         run: |
